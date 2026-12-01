@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "crown-quest", "url": "http://localhost:5317", "port": 5317 }
+  ]
+}

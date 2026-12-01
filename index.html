@@ -1,0 +1,1424 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starter Quest</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* easings */
+    --ease-back: cubic-bezier(.34, 1.56, .64, 1);      /* overshoot pop */
+    --ease-out: cubic-bezier(.22, 1, .36, 1);          /* soft settle */
+    --ease-in: cubic-bezier(.55, 0, .75, .2);          /* exit */
+    /* damped pendulum: overshoots to ~1.4, back to ~0.85, ~1.06, then settles */
+    --ease-swing: linear(0, .153 2.5%, .375 5%, .629 7.5%, .877 10%, 1.093 12.5%, 1.257 15%, 1.36 17.5%, 1.401 20%, 1.388 22.5%,
+      1.333 25%, 1.249 27.5%, 1.152 30%, 1.056 32.5%, .971 35%, .906 37.5%, .864 40%, .846 42.5%, .849 45%, .869 47.5%, .901 50%,
+      .938 52.5%, .975 55%, 1.008 57.5%, 1.034 60%, 1.051 62.5%, 1.059 65%, 1.058 67.5%, 1.051 70%, 1.039 72.5%, 1.025 75%,
+      1.011 77.5%, .998 80%, .988 82.5%, .981 85%, .977 87.5%, .977 90%, .98 92.5%, .984 95%, .99 97.5%, 1);
+    --ease-elastic: linear(0, .218 2.1%, .862 6.5%, 1.114 8.9%, 1.296 11.7%, 1.315 13.2%, 1.286 14.8%,
+      1.093 19.5%, .997 22%, .943 25.1%, .938 26.9%, .965 32.4%, 1.003 37.6%, 1.012 41.2%, 1.006 49.9%, .999 61.5%, 1);
+
+    /* animation knobs (the Controls panel writes these) */
+    --swing-axis: x; --swing-angle: 34deg; --swing-dur: 1700ms; --swing-delay: 120ms; --swing-persp: 520px;
+    --bulb-swap: 650ms; --bulb-size: 23px; --bulb-ease: cubic-bezier(.9, 0, .1, 1);
+    --hero-y: 109.5px; --hero-delay: 450ms; --hero-dur: 1000ms; --hero-rise: 190px; --hero-from: .55;
+    --breathe-dur: 1600ms; --breathe-offset: 400ms; --breathe-x: 1.012; --breathe-y: 1.02;
+    --header-from: .5; --ticket-from: .7; --ticket-dur: 360ms; --tip-dur: 550ms;
+
+    --green: #01db80;
+    --pink: #f53fff;
+    --white: #fff;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #141016;
+    font-family: 'Outfit', system-ui, sans-serif;
+    color: var(--white);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  img { display: block; max-width: none; user-select: none; -webkit-user-drag: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+  /* ---------- Stage / phone ---------- */
+  .stage { width: 450px; height: 974px; transform-origin: center; flex: none; }
+  .phone {
+    position: relative; width: 450px; height: 974px;
+    background: #000; border-radius: 28.8px; overflow: hidden;
+    box-shadow: 0 30px 80px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.06);
+  }
+  .abs { position: absolute; }
+
+  /* background */
+  .bg-lobby { left: -12px; top: 0; width: 528.8px; height: 974px; overflow: hidden; }
+  .bg-lobby img { width: 100%; height: 119.94%; }
+  .bg-black { left: -2.7px; top: 0; width: 462.7px; height: 974px; background: rgba(0,0,0,.92); }
+
+  /* info + close */
+  .topbar {
+    left: 42.6px; top: 54.28px; width: 367.81px; height: 30.03px; padding: 3.754px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .topbar .info { width: 22.525px; height: 22.525px; opacity: 0; }
+  .close-btn { width: 18.771px; height: 18.771px; padding: 0; }
+  .close-btn img { width: 18.771px; height: 18.771px; }
+
+  /* header (marquee + grand reward) — two variants: 2 prizes (.h2) and 3 prizes (.h3) */
+  .header.h2 { left: -33.44px; top: 100.6px; width: 441.12px; height: 201.18px; }
+  .header.h3 { left: 13px; top: 106.89px; width: 339px; height: 179.53px; }
+  .marquee { inset: 0; overflow: hidden; }
+  .marquee img { position: absolute; top: 0; height: 100%; }
+  .h2 .marquee img { left: -18.41%; width: 136.82%; }
+
+  /* hanging Grand Reward board: swings from its rings as the sign enters.
+     Two poses only (tilted → rest); the damped-pendulum curve makes it swing back and forth and settle. */
+  .hanger { inset: 0; }
+  /* back-and-forth (toward / away from the viewer): a 3D tilt around the rings' horizontal axis */
+  .header.h2 { perspective: var(--swing-persp); perspective-origin: 220.6px 83.2px; }
+  .play .hanger { animation: swing var(--swing-dur) var(--ease-swing) var(--swing-delay) both; }
+  @keyframes swing { from { rotate: var(--swing-axis) var(--swing-angle); } to { rotate: var(--swing-axis) 0deg; } }
+  .h3 .marquee img { left: -29.32%; width: 158.88%; }
+  .play .bulbs { animation: fadeIn 600ms var(--ease-out) 700ms both; }
+
+  /* per-bulb glow: even and odd bulbs swap, like a marquee sign */
+  .bulbs { inset: 0; pointer-events: none; opacity: 0; }
+  .bulb-glow {
+    position: absolute; width: var(--bulb-size); height: var(--bulb-size); border-radius: 50%;
+    margin: calc(var(--bulb-size) / -2) 0 0 calc(var(--bulb-size) / -2);
+    background: radial-gradient(circle, rgba(255,255,245,1) 0%, rgba(255,240,190,.95) 18%, rgba(255,214,120,.6) 36%, rgba(255,186,70,.22) 56%, rgba(255,170,40,0) 72%);
+    filter: blur(1px); opacity: 0; will-change: opacity, transform;
+    /* --bulb-swap: time for one group to light up (the other dims at the same time); --bulb-ease: steep in-out holds each state */
+    animation: bulbOn var(--bulb-swap) var(--bulb-ease) infinite alternate;
+  }
+  .no-bulbs .bulbs { display: none; }
+  .bulb-glow.odd { animation-delay: calc(var(--bulb-swap) * -1); }  /* start in the opposite phase */
+  @keyframes bulbOn { from { opacity: 0; scale: 1; } to { opacity: 1; scale: 1.08; } }
+  .title { left: -4.12px; top: -.46px; width: 352.55px; height: 61.35px; }
+  .h3 .title { left: -6.38px; top: 14.31px; }
+  .h2 .title { left: 44.79px; top: 3.36px; width: 360px; height: 71px; }
+  .title img { width: 100%; height: 100%; }
+  .grand {
+    left: calc(50% - 3px); top: 100.25px; width: 166.68px; translate: -50% 0;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  .grand-row { display: flex; gap: 20px; align-items: flex-end; }
+  .grand-label { font-weight: 800; font-size: 11.672px; line-height: normal; text-transform: uppercase; white-space: pre; }
+  .prizes { display: flex; gap: 11.612px; align-items: center; height: 25.634px; rotate: -.59deg; }
+  .h3 .grand { left: calc(50% + .39px); top: 111.91px; width: 207px; }
+  .h3 .grand-row { width: 187px; }
+  .prize { display: flex; flex-direction: column; align-items: center; width: 30.741px; }
+  .prize .p-img-gold { width: 29.092px; height: 18.341px; object-fit: cover; }
+  .prize .p-img-sc { position: relative; width: 30.878px; height: 18.36px; overflow: hidden; }
+  .prize .p-img-sc img { position: absolute; left: 0; top: 4.18%; width: 100%; height: 97.19%; }
+  .prize span { font-weight: 800; font-size: 10.957px; line-height: normal; text-align: center; }
+  /* 2-prize sign (Welcome Quest): label, coins and SC in one centred row, progress bar under it */
+  .h2 .grand { left: -8.76px; top: 102.89px; width: 458.64px; translate: none; gap: 11.15px; }
+  .h2 .grand-row { gap: 14.556px; align-items: center; }
+  .h2 .grand-label { width: 63.29px; height: 28.65px; display: flex; align-items: center; justify-content: center;
+    font-size: 14.453px; line-height: 15.6px; text-align: center; rotate: .59deg; }
+  .h2 .prizes { gap: 14.556px; height: auto; rotate: none; }
+  .h2 .prize { width: 47.03px; }
+  .h2 .prize .p-img-gold { width: 44.508px; height: 28.059px; }
+  .h2 .prize span { font-size: 16.763px; height: 21px; }
+  .h2 .prize:has(.p-img-sc) { width: 48.32px; }
+  .h2 .prize .p-img-sc { width: 48.536px; height: 28.859px; }
+  .h2 .prize:has(.p-img-sc) span { font-size: 17.222px; height: 22px; }
+
+  .segments {
+    width: 167.052px; height: 11.43px; background: #2d023a; border: 1.072px solid #9800ac; border-radius: 7.797px;
+    display: flex; align-items: center; justify-content: center; gap: 4.673px;
+  }
+  .h3 .segments { width: 187px; height: 12px; gap: 7px; }
+  .h2 .segments { width: 231.891px; height: 14.576px; padding: 2.924px 4.199px; gap: 7.951px; }
+  .seg {
+    width: 18.66px; height: 5.156px; border-radius: 4.873px;
+    background: #2d0b47; border: .487px solid #7e3daa; box-shadow: inset 0 .487px .975px rgba(0,0,0,.35);
+  }
+  .seg { position: relative; }
+  .seg.filled {
+    background: var(--pink); border: .536px solid #b000c4;
+    box-shadow: inset 0 .487px .487px rgba(255,255,255,.35), inset 0 0 3.216px #ba00cb;
+  }
+  .h2 .seg { flex: 1 0 0; height: 6.832px; border-radius: 6.458px; border-width: .646px; box-shadow: inset 0 .646px 1.292px rgba(0,0,0,.35); }
+  .h2 .seg.filled { border-width: .71px; box-shadow: inset 0 .646px .646px rgba(255,255,255,.35), inset 0 0 4.262px #ba00cb; }
+
+  /* Crown Rush minigame prize (3-prize header) */
+  .cr-wrap { width: 31.111px; height: 31.111px; display: flex; align-items: center; justify-content: center; flex: none; }
+  .cr { position: relative; flex: none; width: 30.795px; height: 30.795px; overflow: hidden; rotate: .59deg; }
+  .cr > * { position: absolute; }
+  .cr .wing { top: 0; width: 11.296px; height: 9.528px; display: flex; align-items: center; justify-content: center; }
+  .cr .wing img { width: 11.134px; height: 9.335px; object-fit: cover; flex: none; }
+  .cr .wing.l { left: 5.71px; } .cr .wing.l img { rotate: -179deg; scale: 1 -1; }
+  .cr .wing.r { left: 13.87px; } .cr .wing.r img { rotate: -1deg; }
+  .cr .word { font-weight: 900; font-size: 7.056px; line-height: 11.29px; letter-spacing: -.1411px; color: #ffd900;
+              text-transform: uppercase; text-shadow: 0 .509px 0 #43007f; translate: 0 -50%; white-space: nowrap; }
+  .cr .word.crown { left: 1.77px; top: 9.61px; }
+  .cr .word.rush { left: 5.96px; top: 15.35px; }
+  .cr .pill { left: 0; top: 20.88px; width: 30.795px; height: 9.916px; background: #661fa6; border: 1.32px solid #ffd700; border-radius: 6.864px; }
+  .cr .rect8 { left: 3.58px; top: 17.76px; width: 23.138px; height: 4.416px; rotate: 180deg; }
+  .cr .max { left: calc(50% + .32px); top: 20.67px; translate: -50% -50%; font-weight: 700; font-size: 4.206px; line-height: 5.41px;
+             letter-spacing: -.0841px; color: #661fa6; text-transform: uppercase; white-space: nowrap; }
+  .cr .val { left: calc(50% - .28px); top: 22.91px; translate: -50% 0; height: 6px; display: flex; gap: 1.073px; align-items: center; }
+  .cr .val img { width: 5.364px; height: 6.744px; object-fit: contain; }
+  .cr .val span { font-weight: 800; font-size: 8px; letter-spacing: .16px; line-height: 1; }
+
+  /* ---------- Mission tickets ---------- */
+  .missions {
+    left: 16.5px; top: 309px; width: 420px; height: 528.77px;
+    display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 16.138px;
+  }
+  .ticket { position: relative; width: 412.682px; height: 61.706px; flex: none; }
+  .ticket .card { position: absolute; left: -9.27px; top: 1.03px; width: 422.35px; height: 71.37px; }
+  .ticket .perf { position: absolute; left: 303.74px; top: 31.11px; width: 37.143px; height: 1.543px; rotate: 90deg; }
+  .ticket .t-title {
+    position: absolute; left: 190px; top: 20.88px; translate: -50% -50%;
+    font-weight: 700; font-size: 14px; line-height: normal; text-transform: capitalize; text-align: center; white-space: nowrap;
+  }
+  .ticket .t-title.mid { left: 191px; top: 31.38px; white-space: nowrap; }  /* single line, like the design */
+  .ticket .t-title.mid.social { top: 30.35px; }
+  .ticket .t-title.reach { left: 81.4px; top: 11.88px; translate: none; display: flex; gap: 3px; align-items: center; height: 18px; }
+  .ticket .t-title.reach .sc { width: 15.954px; height: 16.094px; rotate: .9deg; }
+
+  .go {
+    position: absolute; left: 338.42px; top: 20.35px; width: 53.166px; height: 23.055px; border-radius: 14.986px;
+    background: linear-gradient(to bottom, #01db80, #029e5d);
+    box-shadow: 0 1.635px 0 #006c3f, inset 0 1.09px 1.09px rgba(0,198,115,.5);
+    font-weight: 600; font-size: 13.833px; text-transform: uppercase; line-height: 23.055px; text-align: center;
+    transition: scale .18s var(--ease-back), filter .18s;
+  }
+  .go:hover { filter: brightness(1.08); }
+  .go:active { scale: .9; transition-duration: .08s; }
+
+  .track {
+    position: absolute; left: 115px; top: 35.88px; width: 150px; height: 16px; border-radius: 8px;
+    background: #2a0034; box-shadow: 0 1.261px 3.663px #cd71ff, inset 0 1.201px 2.402px rgba(0,0,0,.25);
+  }
+  .fill {
+    position: absolute; left: 117px; top: 37.88px; height: 12px; border-radius: 6px;
+    background: var(--pink); border: 1px solid #b000c4; box-shadow: inset 0 0 6.775px #ba00cb;
+    width: var(--w); transform-origin: left center;
+  }
+  .count {
+    position: absolute; left: 190px; top: 43.88px; translate: -50% -50%;
+    font-weight: 700; font-size: 11px; letter-spacing: -.22px; text-transform: uppercase; line-height: 1;
+    font-variant-numeric: tabular-nums;   /* digits keep their width, so the centred count doesn't shift while it ticks */
+  }
+
+  /* completed state */
+  .ticket.done .track { border: 1.5px solid var(--green); }
+  .ticket.done .fill { background: #a949ae; border-width: 1.278px; }
+  .ticket.done .overlay {
+    position: absolute; left: -9.27px; top: 1.03px; width: 422.35px; height: 71.37px;   /* same box as .card */
+    background: rgba(16, 0, 28, .85);                                                  /* Completed overlay fill from Figma */
+    -webkit-mask: var(--card) 0 0 / 100% 100% no-repeat; mask: var(--card) 0 0 / 100% 100% no-repeat;
+  }
+  .ticket.done .done-label {
+    position: absolute; left: 190px; top: 43.88px; translate: -50% -50%;
+    font-weight: 800; font-size: 14px; letter-spacing: -.28px; color: var(--green); text-transform: uppercase; line-height: 14.382px;
+  }
+  .ticket.done .check { position: absolute; left: 346.98px; top: 16.05px; width: 36.59px; height: 35.26px; }
+
+  /* ticket icons */
+  .ico { position: absolute; }
+  /* wrapper that groups a multi-part icon so it scales from the icon's centre */
+  .ticket > div.pop { position: absolute; left: 0; top: 0; width: 76px; height: 62px; }
+  .i-daily-shadow { left: 8.07px; top: 8.03px; width: 53.84px; height: 51.6px; mix-blend-mode: multiply; }
+  .i-daily { left: 9.68px; top: 3px; width: 56.426px; height: 56.426px; object-fit: cover; }
+  .i-invite { left: -2.55px; top: 4.25px; width: 63.535px; height: 53.198px; overflow: hidden; border-bottom-left-radius: 14.076px; }
+  .i-invite img { position: absolute; left: -8.26%; top: 1.54%; width: 108.26%; height: 113.4%; }
+
+  .slot { position: absolute; display: flex; align-items: center; justify-content: center; }
+  .slot .card-s { position: relative; border-radius: 3.03px; overflow: visible; }
+  .slot .card-s img { width: 100%; height: 100%; object-fit: cover; border-radius: 3.03px; }
+  .slot-a { left: 2.19px; top: 13.33px; width: 31.826px; height: 39.275px; }
+  .slot-a .card-s { width: 25.405px; height: 34.932px; rotate: -11.43deg; filter: drop-shadow(0 2.017px 1.008px rgba(0,0,0,.25)); }
+  .slot-b { left: 38.2px; top: 12.62px; width: 34.497px; height: 40.905px; }
+  .slot-b .card-s { width: 25.495px; height: 35.056px; rotate: 16.71deg; filter: drop-shadow(0 2.031px 1.015px rgba(0,0,0,.25)); }
+  .slot-c { left: 23.85px; top: 11.07px; width: 28.033px; height: 38.545px; filter: drop-shadow(0 2.233px 1.116px rgba(0,0,0,.38)); }
+  .slot-c .sh { position: absolute; left: -4.59px; top: -5.49px; width: 37.58px; height: 49.21px; }
+  .slot-c .face { position: absolute; left: .01px; top: .08px; width: 28.033px; height: 38.545px; object-fit: cover; border-radius: 3.337px; }
+
+  .i-crown-base { left: 4.6px; top: 27.73px; width: 58.103px; height: 24.919px; object-fit: fill; object-position: bottom; }
+  .i-crown { left: 19.28px; top: 10.33px; width: 28.567px; height: 22.341px; overflow: hidden; }
+  .i-crown img { position: absolute; left: -16.67%; top: -21.33%; width: 130.77%; height: 150.04%; }
+  .i-scepter { left: 12.19px; top: 22.05px; width: 49.131px; height: 23.09px; display: flex; align-items: center; justify-content: center; }
+  .i-scepter > div { position: relative; flex: none; width: 21.922px; height: 48.615px; rotate: 91.38deg; overflow: hidden; box-shadow: 0 3.831px 3.831px rgba(0,0,0,.25); }
+  .i-scepter img { position: absolute; left: -84%; top: -8.77%; width: 274%; height: 120.18%; }
+
+  .i-social { left: 10.3px; top: 8.43px; width: 56.029px; height: 45.686px; overflow: hidden; }
+  .i-social img { position: absolute; left: 4.92%; top: 9.51%; width: calc(100% - 4.92% - 3.04%); height: calc(100% - 9.51% - 8.9%); }
+  .i-shop { left: 14.58px; top: 9.67px; width: 48.281px; height: 44.321px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,.24); }
+  .i-shop img { position: absolute; left: -14.2%; top: -22.06%; width: 129.01%; height: 140.43%; }
+  .i-wallet { left: 10.96px; top: 4.62px; width: 54.51px; height: 54.51px; object-fit: cover; }
+
+  /* timer */
+  .timer {
+    left: 180.89px; top: 857.35px; width: 88.215px; height: 22.054px;
+    background: #650088; border: .882px solid #9943d2; border-radius: 52.929px;
+    font-weight: 700; font-size: 15.879px; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums;
+  }
+
+  /* Follow-us tooltip */
+  .tooltip { left: 244px; top: 536.28px; width: 186px; height: 75px; transform-origin: 140px 97px; visibility: hidden; z-index: 5; }
+  .tooltip.open { visibility: visible; animation: tipIn var(--tip-dur) var(--ease-elastic) both; }
+  .tooltip.closing { visibility: visible; animation: tipOut 160ms var(--ease-in) both; }
+  @keyframes tipIn  { from { scale: 0; opacity: 0; } to { scale: 1; opacity: 1; } }
+  @keyframes tipOut { from { scale: 1; opacity: 1; } to { scale: .6; opacity: 0; } }
+  .tooltip .tt { position: absolute; left: .1px; top: 4.38px; width: 185.452px; height: 83.104px; filter: drop-shadow(0 2.426px 1.213px rgba(0,0,0,.25)); }
+  .tooltip .tt-bg { position: absolute; left: .07px; top: 8.52px; width: 185.385px; height: 84.745px; }
+  .tooltip .tt-body { position: absolute; left: .07px; top: 8.52px; padding: 10.654px; }
+  .tooltip .tt-inner { position: relative; width: 162.692px; height: 47.384px; }
+  .tooltip .tt-label { position: absolute; left: 0; right: 0; text-align: center; top: 0; font-weight: 600; font-size: 12px; color: rgba(255,255,255,.85); white-space: nowrap; }
+  .tooltip .socials {
+    position: absolute; left: 0; top: calc(50% + 11.5px); translate: 0 -50%; width: 162.692px;
+    display: flex; gap: 9.166px; justify-content: center; filter: drop-shadow(0 2.51px 1.255px rgba(0,0,0,.25));
+  }
+  .tooltip .socials a { display: block; width: 24.384px; height: 24.384px; transition: scale .18s var(--ease-back); }
+  .tooltip .socials a:hover { scale: 1.12; }
+  .tooltip .socials img { width: 24.384px; height: 24.384px; }
+  .tooltip .tt-dest {
+    position: absolute; left: 0; right: 0; top: 17px; height: 30px; display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 1px; font-weight: 700; font-size: 14px; line-height: 1.1; text-align: center; color: #fff;
+    white-space: nowrap;
+  }
+  .tooltip .tt-dest small { font-size: 10.5px; font-weight: 600; color: #01db80; letter-spacing: .2px; }
+  .tooltip .tt-dest:hover { color: #01db80; }
+  .tooltip .tt-dest[hidden], .tooltip .socials[hidden] { display: none; }
+  .go[aria-expanded="true"] { filter: brightness(1.15); }
+
+  /* ---------- Intro animation: staggered scale-in ---------- */
+  /* Each element keys only two poses (hidden → rest); easing curves shape the motion. */
+  .a { --d: 0ms; --dur: 360ms; --from: .6; --ease: var(--ease-back); }
+  .play .a { animation: scaleIn var(--dur) var(--ease) var(--d) both; }
+  .play .a.fade { animation-name: fadeIn; }
+  .play .fill.a { animation-name: growX; }
+  @keyframes scaleIn { from { scale: var(--from); opacity: 0; } to { scale: 1; opacity: 1; } }
+  @keyframes fadeIn  { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes growX   { from { scale: 0 1; } to { scale: 1 1; } }
+
+  /* exit */
+  .phone .content { position: absolute; inset: 0; transform-origin: 50% 45%; }
+  .closing .content { animation: scaleOut 320ms var(--ease-in) both; }
+  @keyframes scaleOut { to { scale: .85; opacity: 0; } }
+
+  /* ---------- Prototype chrome (outside the phone) ---------- */
+  .toast {
+    position: absolute; left: 50%; bottom: 120px; translate: -50% 0; z-index: 10;
+    background: rgba(20,4,30,.92); border: 1px solid #9943d2; border-radius: 12px;
+    padding: 10px 14px; font-size: 13px; font-weight: 500; text-align: center; white-space: nowrap;
+    pointer-events: none; opacity: 0; scale: .8; transition: opacity .2s var(--ease-out), scale .35s var(--ease-back);
+  }
+  .toast.show { opacity: 1; scale: 1; }
+  .toast b { color: var(--green); font-weight: 700; }
+  .replay {
+    position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 10;
+    padding: 12px 22px; border-radius: 999px; font-weight: 700; font-size: 15px; letter-spacing: .3px;
+    background: linear-gradient(#01db80, #029e5d); box-shadow: 0 2px 0 #006c3f;
+    opacity: 0; pointer-events: none; transition: opacity .25s;
+  }
+  .replay.show { opacity: 1; pointer-events: auto; }
+  /* ---------- Controls panel ---------- */
+  body.panel-open { padding-right: 300px; }
+  body.states-open { padding-left: 280px; }
+  .panel.left { right: auto; left: 16px; width: 250px; }
+  .panel {
+    position: fixed; right: 16px; top: 16px; z-index: 30; width: 270px; max-height: calc(100vh - 32px); overflow: auto;
+    background: rgba(24, 16, 30, .92); border: 1px solid rgba(255,255,255,.1); border-radius: 14px;
+    box-shadow: 0 12px 40px rgba(0,0,0,.5); font-size: 12.5px; backdrop-filter: blur(8px);
+  }
+  .panel header { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; position: sticky; top: 0;
+                  background: rgba(24, 16, 30, .98); border-bottom: 1px solid rgba(255,255,255,.08); z-index: 1; }
+  .panel header b { font-size: 13px; letter-spacing: .3px; }
+  .panel header button { color: rgba(255,255,255,.6); font-size: 12px; padding: 2px 6px; border-radius: 6px; }
+  .panel header button:hover { background: rgba(255,255,255,.08); color: #fff; }
+  .panel.collapsed .p-body { display: none; }
+  .panel .p-body { padding: 4px 12px 12px; }
+  .panel .tab { border: 1px solid rgba(255,255,255,.08); border-radius: 10px; margin-top: 8px; background: rgba(255,255,255,.02); }
+  .panel .tab[open] { background: rgba(255,255,255,.04); }
+  .panel .tab summary {
+    list-style: none; cursor: pointer; padding: 9px 10px; display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; letter-spacing: .7px; text-transform: uppercase; font-weight: 600; color: rgba(255,255,255,.75); user-select: none;
+  }
+  .panel .tab summary::-webkit-details-marker { display: none; }
+  .panel .tab summary::after { content: ''; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+                               rotate: -45deg; transition: rotate .2s var(--ease-out); margin-right: 3px; }
+  .panel .tab[open] summary::after { rotate: 45deg; }
+  .panel .tab summary:hover { color: #fff; }
+  .panel .tab-body { padding: 2px 10px 4px; }
+  .panel h4 { font-size: 10.5px; letter-spacing: .7px; text-transform: uppercase; color: rgba(255,255,255,.45); margin: 12px 0 6px; font-weight: 600; }
+  .panel .row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; margin-bottom: 8px; }
+  .panel .row label { color: rgba(255,255,255,.85); }
+  .panel .row output { font-variant-numeric: tabular-nums; color: #c9a3ff; font-weight: 600; }
+  .panel .row input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: #b35cff; height: 16px; }
+  .panel .seg-ctl { grid-column: 1 / -1; display: flex; gap: 4px; }
+  .panel .seg-ctl button { flex: 1; padding: 5px 6px; border-radius: 7px; border: 1px solid rgba(255,255,255,.12); color: rgba(255,255,255,.75); }
+  .panel .seg-ctl button[aria-pressed="true"] { background: rgba(153,67,210,.4); border-color: #9943d2; color: #fff; }
+  .panel .actions { display: flex; gap: 6px; margin-top: 12px; }
+  .panel .actions button { flex: 1; padding: 7px 6px; border-radius: 8px; border: 1px solid rgba(255,255,255,.14); font-weight: 600; }
+  .panel .actions button.primary { background: linear-gradient(#01db80, #029e5d); border-color: transparent; }
+  .panel .actions button:hover { filter: brightness(1.1); }
+  /* unsaved changes: Save lights up with a dot */
+  .panel .actions #kSave { position: relative; }
+  .panel .actions #kSave.dirty { border-color: #c9a3ff; color: #fff; background: rgba(153,67,210,.35); }
+  .panel .actions #kSave.dirty::after { content: ''; position: absolute; top: 4px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: #f53fff; }
+  @media (max-width: 599px) { body.states-open { padding-left: 0; } body.panel-open { padding-right: 0; } .panel { width: min(270px, calc(100vw - 32px)); } }
+  .screens {
+    position: fixed; left: 16px; top: 16px; z-index: 20; display: flex; flex-direction: column; gap: 6px;
+    font-size: 13px; font-weight: 500;
+  }
+  .screens .lbl { font-size: 11px; letter-spacing: .6px; text-transform: uppercase; color: rgba(255,255,255,.45); margin-bottom: 2px; }
+  .screens button {
+    text-align: left; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.12);
+    background: rgba(255,255,255,.04); color: rgba(255,255,255,.75); transition: background .15s, border-color .15s;
+  }
+  .screens button:hover { background: rgba(255,255,255,.08); }
+  .screens button[aria-pressed="true"] { background: rgba(153,67,210,.35); border-color: #9943d2; color: #fff; }
+  .screens kbd { font-family: inherit; opacity: .5; margin-right: 6px; }
+  @media (max-width: 900px) { .screens { top: auto; bottom: 40px; flex-direction: row; flex-wrap: wrap; } .screens .lbl { display: none; } }
+  .hint { position: fixed; right: 16px; bottom: 14px; font-size: 12px; color: rgba(255,255,255,.4); }
+  .hint kbd { font-family: inherit; border: 1px solid rgba(255,255,255,.25); border-radius: 4px; padding: 0 5px; }
+
+  /* static: show the end state without replaying the intro (used when a State resets the screen) */
+  .static .a, .static .hanger, .static .hero-in { animation: none !important; }
+  .static .bulbs { opacity: 1; }
+
+  /* States panel: quest list with 0/1 switches */
+  .q-list { display: flex; flex-direction: column; gap: 5px; margin-top: 4px; }
+  .q-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 6px 5px 10px;
+           border-radius: 9px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06); }
+  .q-row.busy { border-color: #9943d2; }
+  .q-row .q-name { font-size: 12px; color: rgba(255,255,255,.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .q-row .seg-ctl { flex: none; display: flex; gap: 3px; }
+  .q-row .seg-ctl button { width: 30px; padding: 4px 0; border-radius: 7px; border: 1px solid rgba(255,255,255,.12); color: rgba(255,255,255,.7);
+                           font-weight: 700; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .q-row .seg-ctl button[aria-pressed="true"] { background: rgba(153,67,210,.45); border-color: #9943d2; color: #fff; }
+  .q-row .seg-ctl button[data-v="1"][aria-pressed="true"] { background: rgba(1,219,128,.28); border-color: #01db80; }
+  .q-meta { display: flex; justify-content: space-between; font-size: 11.5px; color: rgba(255,255,255,.55); margin: 10px 2px 0; }
+  .q-meta b { color: #fff; }
+
+  /* character: rises from behind the quest tickets with a bounce, then breathes.
+     Reveal = two poses (hidden low + small → rest) on the elastic curve.
+     Breathing = two poses per axis, eased back and forth; Y runs a little behind X so the axes are offset. */
+  /* the box is cut at the first ticket's top edge (phone y ≈ 314), so she always rises from behind the tickets */
+  .hero { left: 300px; top: var(--hero-y); width: 165.79px; height: 235.38px; pointer-events: none;
+          clip-path: inset(-300px -150px calc(235.38px - (314px - var(--hero-y))) -150px); }   /* cut line stays at phone y 314 */
+  .hero-in { position: absolute; inset: 0; transform-origin: 50% 100%; }
+  .hero img { width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 100%; }
+  .play .hero-in { animation: heroIn var(--hero-dur) var(--ease-elastic) var(--hero-delay) both; }
+  @keyframes heroIn { from { translate: 0 var(--hero-rise); scale: var(--hero-from); } to { translate: 0 0; scale: 1; } }
+  .play .hero img, .static .hero img {
+    animation: breatheX var(--breathe-dur) cubic-bezier(.45, 0, .55, 1) var(--breathe-start) infinite alternate both,
+               breatheY var(--breathe-dur) cubic-bezier(.45, 0, .55, 1) calc(var(--breathe-start) + var(--breathe-offset)) infinite alternate both;
+  }
+  .play .hero img { --breathe-start: calc(var(--hero-delay) + var(--hero-dur) * .6); }
+  .static .hero img { --breathe-start: 0ms; }
+  @keyframes breatheX { from { transform: scaleX(1); } to { transform: scaleX(var(--breathe-x)); } }
+  @keyframes breatheY { from { scale: 1 1; } to { scale: 1 var(--breathe-y); } }
+
+  /* ---------- Grand Reward claim (all quests complete) ---------- */
+  .claim { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
+  .claim.on { visibility: visible; pointer-events: auto; }
+  .claim .shade { left: -2.69px; top: 160.77px; width: 451.69px; height: 813.23px; background: linear-gradient(to top, #000, rgba(0,0,0,0)); }
+  .claim .grp { left: 71px; top: 273px; width: 298px; height: 477px; }
+  .claim .rays-wrap { left: -63.96px; top: -11.42px; width: 424.85px; height: 424.85px; }
+  .claim .rays-wrap img { width: 100%; height: 100%; }
+  .claim.on .rays-wrap img { animation: spin var(--rays-spin, 40s) linear infinite; }
+  @keyframes spin { to { rotate: 360deg; } }
+  .claim .sign { left: -26.74px; top: 14.36px; width: 351.49px; height: 117.15px; }
+  .claim .sign .m { left: .25px; top: 1.35px; width: 343.4px; height: 114.47px; }
+  .claim .sign .m img { width: 100%; height: 100%; object-fit: cover; }
+  .claim .sign .t { left: 12.67px; top: 24.49px; width: 324.19px; height: 60.23px; }
+  .claim .sign .t img { width: 100%; height: 100%; }
+  .claim .sign .bulbs { inset: 0; opacity: 1; }
+  .claim .gr { left: 50%; top: 131.52px; translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 28px; }
+  .claim .gr h2 { font-weight: 800; font-size: 24.092px; line-height: 17px; text-transform: uppercase; white-space: nowrap; }
+  .claim .prz { display: flex; gap: 23.967px; align-items: center; height: 52.908px; rotate: -1.46deg; transform: skewX(-1.22deg); }
+  .claim .prz .p { width: 63.451px; display: flex; flex-direction: column; align-items: center; }
+  .claim .prz .g { width: 60.048px; height: 37.857px; object-fit: cover; }
+  .claim .prz .s { position: relative; width: 63.735px; height: 37.896px; overflow: hidden; }
+  .claim .prz .s img { position: absolute; left: 0; top: 4.18%; width: 100%; height: 97.19%; }
+  .claim .prz span { font-weight: 800; font-size: 22.616px; line-height: normal; }
+  .claim .claim-btn {
+    position: absolute; left: 50%; translate: -50% 0; top: 269.79px; width: 195px; height: 37px; border-radius: 26.982px;
+    background: linear-gradient(to bottom, #01db80, #029e5d); box-shadow: 0 2.943px 0 #006c3f, inset 0 1.962px 1.962px rgba(0,198,115,.5);
+    font-weight: 600; font-size: 22.566px; line-height: 37px; text-align: center; transition: scale .18s var(--ease-back), filter .18s;
+  }
+  .claim .claim-btn:hover { filter: brightness(1.08); }
+  .claim .claim-btn:active { scale: .93; transition-duration: .08s; }
+  .claim .peek { left: 30.52px; top: -139.65px; width: 237.83px; height: 160.91px; pointer-events: none; }
+  .claim .peek img { width: 100%; height: 100%; object-fit: cover; }
+  .claim .coin { position: absolute; display: flex; align-items: center; justify-content: center; }
+  .claim .coin > * { flex: none; }
+  .claim .coin img { width: 100%; height: 100%; object-fit: cover; }
+
+  /* States timeline */
+  .timeline { position: relative; display: flex; justify-content: space-between; gap: 6px; margin: 6px 0 12px; padding: 0 4px; }
+  .timeline::before { content: ''; position: absolute; left: 18px; right: 18px; top: 9px; height: 2px; background: rgba(255,255,255,.15); }
+  .timeline .node { position: relative; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5px; flex: 1; min-width: 0;
+                    color: rgba(255,255,255,.7); font-size: 11.5px; text-align: center; line-height: 1.2; }
+  .timeline .node i { width: 20px; height: 20px; border-radius: 50%; background: #2a1d33; border: 2px solid rgba(255,255,255,.3);
+                      display: grid; place-items: center; font-style: normal; font-size: 10px; font-weight: 700; transition: background .2s, border-color .2s; }
+  .timeline .node:hover i { border-color: #c9a3ff; }
+  .timeline .node[aria-current="true"] { color: #fff; }
+  .timeline .node[aria-current="true"] i { background: #9943d2; border-color: #e3c8ff; }
+  .timeline .node.running i { animation: nodePulse .9s ease-in-out infinite alternate; }
+  @keyframes nodePulse { from { box-shadow: 0 0 0 0 rgba(201,163,255,.7); } to { box-shadow: 0 0 0 6px rgba(201,163,255,0); } }
+  .states-hint { font-size: 11px; color: rgba(255,255,255,.45); margin: -4px 0 8px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .play .a, .play .hanger, .play .hero-in, .closing .content { animation-duration: 1ms !important; animation-delay: 0ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="stage" id="stage">
+  <div class="phone" id="phone">
+    <div class="content" id="content">
+
+      <!-- Background: lobby dimmed by a 92% black layer -->
+      <div class="abs bg-lobby a fade" style="--d:0ms;--dur:200ms"><img src="assets/lobby.png" alt=""></div>
+      <div class="abs bg-black"></div>
+
+      <!-- Info (hidden in design) + close -->
+      <div class="abs topbar">
+        <img class="info" src="assets/info.svg" alt="">
+        <button class="close-btn a" id="closeBtn" aria-label="Close" style="--d:150ms;--dur:320ms;--from:0"><img src="assets/close.svg" alt=""></button>
+      </div>
+
+      <!-- Header (marquee sign, title, grand reward, segments) and mission tickets are rendered per screen -->
+      <div class="abs header a" id="header" style="--d:40ms;--dur:420ms;--from:var(--header-from)"></div>
+      <div class="abs hero" id="hero"><div class="hero-in"><img src="assets/character.png" alt=""></div></div>
+      <div class="abs missions" id="missions"></div>
+
+      <!-- Grand Reward claim layer (shown when all quests are complete) -->
+      <div class="claim" id="claim" aria-hidden="true"></div>
+
+      <!-- Countdown -->
+      <div class="abs timer a" id="timer" style="--from:.3">23:54:34</div>
+
+      <!-- Follow-us tooltip (points at the Follow Us GO) -->
+      <div class="abs tooltip" id="tooltip" role="dialog" aria-live="polite">
+        <div class="tt">
+          <img class="tt-bg" src="assets/tooltip-bg.svg" alt="">
+          <div class="tt-body">
+            <div class="tt-inner">
+              <div class="tt-label" id="ttLabel">Follow us on</div>
+              <button class="tt-dest" id="ttDest" hidden></button>
+              <div class="socials" id="ttSocials">
+                <a href="#" aria-label="Facebook"><img src="assets/social-facebook.svg" alt=""></a>
+                <a href="#" aria-label="Instagram"><img src="assets/social-instagram.svg" alt=""></a>
+                <a href="#" aria-label="TikTok"><img src="assets/social-tiktok.svg" alt=""></a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="toast" id="toast"></div>
+    <button class="replay" id="replay">Replay</button>
+  </div>
+</div>
+
+<aside class="panel left" id="statesPanel" aria-label="States">
+  <header><b>States</b><button id="statesToggle" aria-expanded="true">Hide</button></header>
+  <div class="p-body" id="statesBody"></div>
+</aside>
+<aside class="panel" id="panel" aria-label="Animation controls">
+  <header><b>Controls</b><button id="panelToggle" aria-expanded="true">Hide</button></header>
+  <div class="p-body" id="panelBody"></div>
+</aside>
+<nav class="screens" id="screens" aria-label="Screens"><div class="lbl">01 · Quest screen</div></nav>
+<div class="hint">Press <kbd>R</kbd> to replay · <kbd>1</kbd>–<kbd>2</kbd> to switch screens</div>
+
+<script>
+  // =====================================================================
+  //  Data
+  // =====================================================================
+
+  // Header variants. bulbs: centres along the sign's gold wire, measured on the marquee image
+  // at a 2000-px-wide reference, clockwise from top-left. img: the image's width/left as % of the box.
+  const HEADERS = {
+    h2: {
+      box: [441.12, 201.18], img: { w: 136.82, left: -18.41, ref: [2000, 667] }, marquee: 'marquee-welcome.png', title: 'title-welcome.svg', alt: 'Welcome Quest',
+      // y: split line just under the top board; l/r: the hanging board's sides; pivot at its rings (x, y)
+      hang: { x: 220.6, y: 83.2, l: 83.3, r: 357.8 },
+      bulbs: [[493,97],[608,58],[731,47],[866,43],[1000,42],[1137,44],[1267,49],[1392,60],[1506,97],[1541,165],
+              [1506,232],[1392,248],[1267,242],[1137,240],[1000,239],[872,238],[744,241],[614,247],[493,232],[459,165]],
+      prizes: ['gold', 'sc'],
+    },
+    h3: {
+      box: [339, 179.53], img: { w: 158.88, left: -29.32, ref: [2000, 667] }, marquee: 'marquee-3.png',
+      bulbs: [[453,135],[566,89],[698,76],[843,70],[986,68],[1133,70],[1272,77],[1407,89],[1542,135],[1580,224],
+              [1541,308],[1407,328],[1276,322],[1135,318],[993,317],[853,318],[716,322],[588,328],[460,308],[421,223]],
+      prizes: ['gold', 'sc', 'crownRush'],
+    },
+  };
+
+  const PRIZES = {
+    gold: `<div class="prize"><img class="p-img-gold" src="assets/gold-coins.png" alt=""><span>2.5M</span></div>`,
+    sc:   `<div class="prize"><div class="p-img-sc"><img src="assets/sc-cash.png" alt=""></div><span>1,000</span></div>`,
+    crownRush: `<div class="cr-wrap"><div class="cr" title="Crown Rush minigame">
+        <div class="wing l"><img src="assets/cr-wing.png" alt=""></div>
+        <div class="wing r"><img src="assets/cr-wing.png" alt=""></div>
+        <div class="word crown">crown</div><div class="word rush">rush</div>
+        <img src="assets/cr-v7.svg"    style="left:3.58px;top:7.92px;width:3.149px;height:3.38px" alt="">
+        <img src="assets/cr-v11.svg"   style="left:15.28px;top:14.99px;width:2.497px;height:1.959px" alt="">
+        <img src="assets/cr-e4626.svg" style="left:8.45px;top:8.31px;width:.999px;height:.691px" alt="">
+        <img src="assets/cr-e4628.svg" style="left:7.79px;top:13.99px;width:.999px;height:.845px" alt="">
+        <img src="assets/cr-v8.svg"    style="left:10.11px;top:9.57px;width:4.48px;height:6.99px" alt="">
+        <img src="assets/cr-v9.svg"    style="left:5.3px;top:8.35px;width:19.204px;height:7.374px" alt="">
+        <img src="assets/cr-e4627.svg" style="left:12.76px;top:8.38px;width:2.381px;height:2.535px" alt="">
+        <img src="assets/cr-v10.svg"   style="left:9.48px;top:14.88px;width:1.46px;height:2.881px" alt="">
+        <div class="pill"></div>
+        <img class="rect8" src="assets/cr-rect8.svg" alt="">
+        <div class="max">max prize</div>
+        <div class="val"><img src="assets/cr-sc-icon.png" alt=""><span>50</span></div>
+      </div></div>`,
+  };
+
+  // The 7 starter missions. go: where GO leads (from the Figma comments).
+  const MISSIONS = {
+    daily: { card: 'ticket-daily.svg', go: 'Daily Reward', title: 'Collect your Daily Reward',
+      icon: `<img class="ico i-daily-shadow" src="assets/daily-shadow.svg" alt=""><img class="ico i-daily" src="assets/icon-daily-bonus.png" alt="">` },
+    invite: { card: 'ticket-invite.svg', go: 'Invite Friends', title: 'Check out our invite friends feature',
+      icon: `<div class="ico i-invite"><img src="assets/icon-invite.png" alt=""></div>` },
+    slots: { card: 'ticket-slots.svg', go: 'the most popular game in SC mode', title: 'play 3 slots',
+      icon: `<div class="slot slot-a"><div class="card-s"><img src="assets/slot-1.png" alt=""></div></div>
+             <div class="slot slot-b"><div class="card-s"><img src="assets/slot-2.png" alt=""></div></div>
+             <div class="slot slot-c"><img class="sh" src="assets/slot-shadow.svg" alt=""><img class="face" src="assets/slot-3.png" alt=""></div>` },
+    mission: { card: 'ticket-mission.svg', go: 'Daily Missions in SC mode', title: 'complete first daily mission',
+      icon: `<img class="ico i-crown-base" src="assets/crown-base.png" alt="">
+             <div class="ico i-crown"><img src="assets/crown.png" alt=""></div>
+             <div class="ico i-scepter"><div><img src="assets/scepter.png" alt=""></div></div>` },
+    social: { card: 'ticket-social.svg', doneCard: 'ticket-social-done.svg', go: 'tooltip', title: 'Follow us On Social Media', titleClass: 'social',
+      icon: `<div class="ico i-social"><img src="assets/icon-social-logo.svg" alt=""></div>` },
+    purchase: { card: 'ticket-purchase.svg', go: 'the Store', title: 'make your first purchase',
+      icon: `<div class="ico i-shop"><img src="assets/icon-shop.png" alt=""></div>` },
+    balance: { card: 'ticket-balance.svg', go: 'SC games', reach: true,
+      icon: `<img class="ico i-wallet" src="assets/icon-wallet.png" alt="">` },
+  };
+  // GO opens a tooltip above the quest. Follow Us shows the social links; the others say where GO leads.
+  const TIPS = {
+    // [destination, optional mode]; social: null → social links
+    // every GO opens the same "Follow us on" tooltip for now (the design's tooltip)
+    daily: null, invite: null, slots: null, mission: null, social: null, purchase: null, balance: null,
+  };
+  const ORDER = ['daily', 'invite', 'slots', 'mission', 'social', 'purchase', 'balance'];
+
+  // Screens of "01 · Quest screen — latest". Mission state: 'done', or [current, total] for a progress bar, or 'active'.
+  const SCREENS = [
+    { id: 'main-2', name: 'Main — 2 prizes', header: 'h2',
+      missions: { daily: [0, 2], invite: 'active', slots: [0, 3], mission: 'active', social: 'active', purchase: 'active', balance: [0, 50] } },
+    { id: 'main-3', name: 'Main — 3 prizes', header: 'h3',
+      missions: { daily: [0, 2], invite: 'done', slots: [1, 3], mission: 'active', social: 'done', purchase: 'active', balance: [25, 50] } },
+  ];
+
+  // =====================================================================
+  //  Rendering
+  // =====================================================================
+  const headerEl = document.getElementById('header');
+  const missionsEl = document.getElementById('missions');
+  const tooltipEl = document.getElementById('tooltip');
+  const FILL_MAX = 146;
+
+  function renderHeader(screen) {
+    const H = HEADERS[screen.header];
+    const done = Object.values(live || screen.missions).filter(s => s === 'done').length;
+    headerEl.className = `abs header a ${screen.header}`;
+    const marquee = `<img src="assets/${H.marquee}" alt="">`;
+    const grand = `
+      <div class="abs grand">
+        <div class="grand-row">
+          <div class="grand-label a" style="--d:220ms;--from:.4">grand\nreward</div>
+          <div class="prizes">${H.prizes.map((p, i) => PRIZES[p].replace(/^<div class="/, `<div style="--d:${250 + i * 30}ms;--from:0" class="a `)).join('')}</div>
+        </div>
+        <div class="segments a" style="--d:280ms;--from:.4">
+          ${ORDER.map((_, i) => i < done ? `<div class="seg filled a" style="--d:${380 + i * 40}ms;--from:0"></div>` : `<div class="seg"></div>`).join('')}
+        </div>
+      </div>`;
+    // The sign art holds both boards. When H.hang is set, the same image is clipped in two: the top board stays put,
+    // and the hanging Grand Reward board (with its content) swings from its rings.
+    const hang = H.hang;
+    headerEl.innerHTML = hang ? `
+      <div class="abs hanger" style="transform-origin:${hang.x}px ${hang.y}px">
+        <div class="abs marquee" style="clip-path:inset(${hang.y}px calc(100% - ${hang.r}px) 0 ${hang.l}px)">${marquee}</div>
+        ${grand}
+      </div>
+      <div class="abs marquee" style="clip-path:polygon(0 0, 100% 0, 100% 100%, ${hang.r}px 100%, ${hang.r}px ${hang.y}px, ${hang.l}px ${hang.y}px, ${hang.l}px 100%, 0 100%)">${marquee}</div>
+      <div class="abs bulbs"></div>
+      <div class="abs title"><img src="assets/${H.title || 'title.svg'}" alt="${H.alt || 'Starter Quest'}"></div>`
+    : `
+      <div class="abs marquee">${marquee}</div>
+      <div class="abs bulbs"></div>
+      <div class="abs title"><img src="assets/${H.title || 'title.svg'}" alt="${H.alt || 'Starter Quest'}"></div>
+      ${grand}`;
+    // bulbs: every other bulb in one of two groups that swap (see .bulb-glow)
+    const [bw, bh] = H.box, kx = bw * H.img.w / 100 / H.img.ref[0], ox = bw * H.img.left / 100, ky = bh / H.img.ref[1];
+    headerEl.querySelector('.bulbs').innerHTML = H.bulbs.map(([x, y], i) =>
+      `<div class="bulb-glow ${i % 2 ? 'odd' : 'even'}" style="left:${(x * kx + ox).toFixed(2)}px;top:${(y * ky).toFixed(2)}px"></div>`).join('');
+  }
+
+  function renderTicket(key, state) {
+    const m = MISSIONS[key];
+    const done = state === 'done';
+    const progress = Array.isArray(state) ? state : done ? [1, 1] : null;
+    const titleClass = m.reach ? 'reach' : (progress ? '' : 'mid ' + (m.titleClass || ''));
+    const title = m.reach
+      ? `<span>Reach</span><img class="sc" src="assets/sc-coin.png" alt="SC"><span>50 Redeemable balance</span>`
+      : m.title;
+    const fillW = progress ? FILL_MAX * progress[0] / progress[1] : 0;
+    const card = done && m.doneCard ? m.doneCard : m.card;
+    return `<div class="ticket${done ? ' done' : ''}" data-key="${key}" style="--card:url(assets/${card})">
+      <img class="card" src="assets/${card}" alt="">
+      <img class="perf" src="assets/perforation.svg" alt="">
+      <div class="t-title ${titleClass}">${title}</div>
+      <div class="pop">${m.icon}</div>
+      ${done ? '' : '<button class="go">go</button>'}
+      ${progress ? '<div class="track"></div>' : ''}
+      ${fillW ? `<div class="fill" style="--w:${fillW}px"></div>` : ''}
+      ${done ? `<div class="overlay"></div>
+                <div class="done-label">completed</div>
+                <img class="check" src="assets/check.svg" alt="">`
+             : progress ? `<div class="count">${progress[0]}/${progress[1]}</div>` : ''}
+    </div>`;
+  }
+
+  // Stagger: each ticket scales in as one piece (icon + GO ride along); progress fills grow after
+  const TICKET_START = 220;
+  let TICKET_STEP = 40;   // set by the Controls panel
+  function renderMissions(screen) {
+    missionsEl.innerHTML = ORDER.map(k => renderTicket(k, (live || screen.missions)[k])).join('');
+    const tickets = [...missionsEl.children];
+    tickets.forEach((t, i) => {
+      const d = TICKET_START + i * TICKET_STEP;
+      t.classList.add('a');
+      t.style.cssText += `--d:${d}ms;--dur:var(--ticket-dur);--from:var(--ticket-from)`;
+      t.querySelectorAll('.fill').forEach(el => {
+        el.classList.add('a');
+        el.style.cssText += `--d:${d + 120}ms;--dur:450ms;--ease:var(--ease-out)`;
+      });
+    });
+    const last = TICKET_START + (tickets.length - 1) * TICKET_STEP;
+    document.getElementById('timer').style.setProperty('--d', `${last + 120}ms`);
+    closeTip(true);
+  }
+
+  // Screen switcher
+  const screensNav = document.getElementById('screens');
+  SCREENS.forEach((sc, i) => {
+    const b = document.createElement('button');
+    b.innerHTML = `<kbd>${i + 1}</kbd>${sc.name}`;
+    b.addEventListener('click', () => showScreen(i));
+    screensNav.appendChild(b);
+  });
+  let current = 0;
+  let live = null;   // the States panel's live mission states (null → the screen's own)
+  function showScreen(i) {
+    current = i;
+    const screen = SCREENS[i];
+    live = { ...screen.missions };
+    renderHeader(screen);
+    renderMissions(screen);
+    [...screensNav.querySelectorAll('button')].forEach((b, j) => b.setAttribute('aria-pressed', j === i));
+    history.replaceState(null, '', '#' + screen.id);
+    if (typeof play === 'function') play();
+  }
+
+  // ----- Play / replay -----
+  const phone = document.getElementById('phone');
+  const replayBtn = document.getElementById('replay');
+  function play() {
+    phone.classList.remove('play', 'closing', 'static');
+    closeTip(true);
+    flowToken++;                       // cancel any running State flow
+    if (typeof syncToBase === 'function') syncToBase();
+    replayBtn.classList.remove('show');
+    void phone.offsetWidth;            // restart CSS animations
+    phone.classList.add('play');
+  }
+  replayBtn.addEventListener('click', play);
+  document.addEventListener('keydown', e => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveKnobs(); return; }   // ⌘S / Ctrl+S saves
+    if (e.target.closest && e.target.closest('input, textarea')) return;
+    if (e.key.toLowerCase() === 'r') play();
+    const n = +e.key; if (n >= 1 && n <= SCREENS.length) showScreen(n - 1);
+  });
+
+  document.getElementById('closeBtn').addEventListener('click', () => {
+    phone.classList.add('closing');
+    setTimeout(() => replayBtn.classList.add('show'), 340);
+  });
+
+  // ----- GO buttons -----
+  const toast = document.getElementById('toast');
+  const tooltip = tooltipEl;
+  let toastTimer;
+  function showToast(html) {
+    toast.innerHTML = html;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 1800);
+  }
+  // One tooltip, moved above whichever quest's GO was tapped. GO toggles it; another GO moves it.
+  const ttLabel = document.getElementById('ttLabel'), ttDest = document.getElementById('ttDest'), ttSocials = document.getElementById('ttSocials');
+  const TICKET_PITCH = 77.844, MISSIONS_TOP = 309, TIP_ABOVE = 84.1;   // tooltip sits 84px above its ticket's top
+  let openKey = null;
+  function closeTip(instant) {
+    missionsEl.querySelectorAll('.go[aria-expanded="true"]').forEach(g => g.setAttribute('aria-expanded', 'false'));
+    if (!openKey && !instant) return;
+    openKey = null;
+    tooltip.classList.remove('open');
+    if (instant) { tooltip.classList.remove('closing'); return; }
+    tooltip.classList.add('closing');
+    tooltip.addEventListener('animationend', () => tooltip.classList.remove('closing'), { once: true });
+  }
+  function openTip(key, go) {
+    const i = ORDER.indexOf(key);
+    tooltip.style.top = `${MISSIONS_TOP + i * TICKET_PITCH - TIP_ABOVE}px`;
+    const dest = TIPS[key];
+    ttLabel.textContent = dest ? 'GO takes you to' : 'Follow us on';
+    ttDest.hidden = !dest;
+    ttDest.innerHTML = dest ? `<span>${dest[0]}</span>${dest[1] ? `<small>${dest[1]}</small>` : ''}` : '';
+    ttSocials.hidden = !!dest;
+    tooltip.classList.remove('open', 'closing');
+    void tooltip.offsetWidth;            // restart the pop
+    tooltip.classList.add('open');
+    missionsEl.querySelectorAll('.go').forEach(g => g.setAttribute('aria-expanded', String(g === go)));
+    openKey = key;
+  }
+  missionsEl.addEventListener('click', e => {
+    const go = e.target.closest('.go');
+    if (!go) return;
+    const key = go.closest('.ticket').dataset.key;
+    if (openKey === key) closeTip(); else openTip(key, go);
+  });
+  ttDest.addEventListener('click', () => showToast(`Opens <b>${[...ttDest.children].map(c => c.textContent).join(' · ')}</b>`));
+  tooltip.querySelectorAll('.socials a').forEach(a => a.addEventListener('click', e => {
+    e.preventDefault();
+    showToast(`Opens <b>${a.getAttribute('aria-label')}</b>`);
+  }));
+
+  // ----- Live countdown -----
+  let remaining = 23 * 3600 + 54 * 60 + 34;
+  const timerEl = document.getElementById('timer');
+  setInterval(() => {
+    remaining = Math.max(0, remaining - 1);
+    const h = String(Math.floor(remaining / 3600)).padStart(2, '0');
+    const m = String(Math.floor(remaining % 3600 / 60)).padStart(2, '0');
+    const s = String(remaining % 60).padStart(2, '0');
+    timerEl.textContent = `${h}:${m}:${s}`;
+  }, 1000);
+
+  // ----- Controls panel -----
+  // Damped pendulum as a CSS linear() easing: p(t) = 1 − e^(−damping·t)·cos(2π·swings·t)
+  function swingEase(swings, damping) {
+    const pts = [];
+    for (let i = 0; i <= 40; i++) {
+      const t = i / 40;
+      const p = i === 40 ? 1 : 1 - Math.exp(-damping * t) * Math.cos(2 * Math.PI * swings * t);
+      pts.push(`${p.toFixed(3)} ${(t * 100).toFixed(1)}%`);
+    }
+    return `linear(${pts.join(', ')})`;
+  }
+  const CONTROLS = [
+    { group: 'Grand Reward swing' },
+    { id: 'swingAxis', label: 'Direction', type: 'choice', def: 'x', options: [['x', 'Back & forth'], ['z', 'Side to side']] },
+    { id: 'swingAngle', label: 'Swing amount', min: 0, max: 60, step: 1, def: 34, unit: '°' },
+    { id: 'swingCount', label: 'Swings', min: .5, max: 5, step: .1, def: 2.2, unit: '' },
+    { id: 'swingDamp', label: 'Settle speed', min: 1, max: 10, step: .1, def: 4.2, unit: '' },
+    { id: 'swingDur', label: 'Duration', min: 400, max: 4000, step: 50, def: 1700, unit: 'ms' },
+    { id: 'swingDelay', label: 'Delay', min: 0, max: 1500, step: 10, def: 120, unit: 'ms' },
+    { id: 'swingPersp', label: 'Depth (lower = stronger 3D)', min: 200, max: 2000, step: 10, def: 520, unit: 'px' },
+    { group: 'Sign bulbs' },
+    { id: 'bulbs', label: 'Bulbs', type: 'choice', def: 'on', options: [['on', 'On'], ['off', 'Off']] },
+    { id: 'bulbSwap', label: 'Swap time', min: 150, max: 1500, step: 10, def: 650, unit: 'ms' },
+    { id: 'bulbSize', label: 'Glow size', min: 8, max: 34, step: 1, def: 23, unit: 'px' },
+    { id: 'bulbSnap', label: 'Smooth ↔ snappy', min: 0, max: 1, step: .05, def: .9, unit: '' },
+    { group: 'Intro' },
+    { id: 'headerFrom', label: 'Sign start scale', min: .1, max: 1, step: .05, def: .5, unit: '×' },
+    { id: 'ticketStep', label: 'Ticket stagger', min: 0, max: 160, step: 5, def: 40, unit: 'ms' },
+    { id: 'ticketDur', label: 'Ticket duration', min: 120, max: 1000, step: 10, def: 360, unit: 'ms' },
+    { id: 'ticketFrom', label: 'Ticket start scale', min: .1, max: 1, step: .05, def: .7, unit: '×' },
+    { group: 'Character' },
+    { id: 'heroY', label: 'Position: top (Y)', min: 40, max: 200, step: 1, def: 109.5, unit: 'px' },
+    { id: 'heroDelay', label: 'Reveal delay', min: 0, max: 2000, step: 25, def: 450, unit: 'ms' },
+    { id: 'heroDur', label: 'Reveal duration', min: 300, max: 2500, step: 50, def: 1000, unit: 'ms' },
+    { id: 'heroRise', label: 'Rise from below', min: 0, max: 400, step: 5, def: 190, unit: 'px' },
+    { id: 'heroFrom', label: 'Start scale', min: .1, max: 1, step: .05, def: .55, unit: '×' },
+    { id: 'heroOutDur', label: 'Hide before Grand reward: duration', min: 150, max: 1500, step: 25, def: 450, unit: 'ms' },
+    { id: 'heroOutLead', label: 'Hide: tickets start leaving after', min: 0, max: 1000, step: 25, def: 250, unit: 'ms' },
+    { id: 'breatheAmt', label: 'Breathing amount', min: 0, max: 6, step: .1, def: 2, unit: '%' },
+    { id: 'breatheDur', label: 'Breath length (in or out)', min: 600, max: 4000, step: 50, def: 1600, unit: 'ms' },
+    { id: 'breatheOffset', label: 'Width / height offset', min: 0, max: 1500, step: 25, def: 400, unit: 'ms' },
+    { group: 'Quest complete' },
+    { id: 'fillDur', label: 'Bar fill duration', min: 300, max: 3000, step: 50, def: 1100, unit: 'ms' },
+    { id: 'segFill', label: 'Grand reward segment fill', min: 100, max: 1500, step: 25, def: 300, unit: 'ms' },
+    { id: 'countPop', label: 'Counter pop at the end', min: 1, max: 1.5, step: .01, def: 1.08, unit: '×' },
+    { id: 'allSpeed', label: '"Complete all" speed', min: 1, max: 4, step: .25, def: 1.5, unit: '×' },
+    { group: 'Grand Reward claim' },
+    { id: 'claimDelay', label: 'Pause before transition', min: 0, max: 2000, step: 50, def: 500, unit: 'ms' },
+    { id: 'claimSignFrom', label: 'Sign start scale', min: .1, max: 1, step: .05, def: .4, unit: '×' },
+    { id: 'rewardDelay', label: 'Rewards appear after', min: 0, max: 1500, step: 10, def: 220, unit: 'ms' },
+    { id: 'rewardDur', label: 'Reward pop duration', min: 100, max: 1200, step: 10, def: 380, unit: 'ms' },
+    { id: 'rewardStagger', label: 'Gap between the two rewards', min: 0, max: 400, step: 10, def: 60, unit: 'ms' },
+    { id: 'raysSpin', label: 'Light rays: one turn', min: 5, max: 120, step: 1, def: 40, unit: 's' },
+    { group: 'Coin burst' },
+    { id: 'coinCount', label: 'Amount of coins', min: 4, max: 120, step: 1, def: 36, unit: '' },
+    { id: 'coinStagger', label: 'Stagger between coins', min: 0, max: 150, step: 1, def: 6, unit: 'ms' },
+    { id: 'coinOrder', label: 'Stagger order', type: 'choice', def: 'random', options: [['random', 'Random'], ['around', 'Around the circle']] },
+    { id: 'coinBurst', label: 'Fly-off duration (lower = faster)', min: 300, max: 3000, step: 50, def: 1200, unit: 'ms' },
+    { id: 'coinSpeedVar', label: 'Speed variation', min: 0, max: 80, step: 1, def: 30, unit: '%' },
+    { id: 'coinAngle', label: 'Spread angle (360 = all directions)', min: 10, max: 360, step: 5, def: 360, unit: '°' },
+    { id: 'coinAim', label: 'Aim (0 = up)', min: -180, max: 180, step: 5, def: 0, unit: '°' },
+    { id: 'coinScatter', label: 'Direction randomness', min: 0, max: 100, step: 1, def: 70, unit: '%' },
+    { id: 'coinLaunch', label: 'Launch area radius', min: 0, max: 100, step: 1, def: 18, unit: 'px' },
+    { id: 'coinSize', label: 'Coin size', min: 8, max: 50, step: 1, def: 20, unit: 'px' },
+    { id: 'coinSizeVar', label: 'Size variation', min: 0, max: 90, step: 1, def: 45, unit: '%' },
+    { id: 'coinDist', label: 'Travel distance (100 = off screen)', min: 10, max: 200, step: 1, def: 100, unit: '%' },
+    { id: 'coinFadeAt', label: 'Fade out starts (% of the way to the edge or travel end)', min: 0, max: 99, step: 1, def: 55, unit: '%' },
+    { id: 'coinFadeEnd', label: 'Fully gone at (% of the way to the edge or travel end)', min: 1, max: 100, step: 1, def: 95, unit: '%' },
+    { id: 'coinGrow', label: 'Grow while flying', min: .5, max: 3, step: .05, def: 1.3, unit: '×' },
+    { id: 'coinSpin', label: 'Spin', min: 0, max: 1440, step: 10, def: 540, unit: '°' },
+    { id: 'coinDelay', label: 'Burst delay (after claim opens)', min: 0, max: 1500, step: 10, def: 220, unit: 'ms' },
+    { group: 'Tooltip' },
+    { id: 'tipDur', label: 'Pop duration', min: 150, max: 1400, step: 10, def: 550, unit: 'ms' },
+  ];
+  const STORE_KEY = 'crown-quest-controls';
+  const STAGGER = { id: 'allStagger', label: 'Overlap stagger', min: 0, max: 1500, step: 25, def: 250, unit: 'ms' };   // lives in the States panel
+  const knobs = Object.fromEntries([...CONTROLS.filter(c => c.id), STAGGER].map(c => [c.id, c.def]));
+  // values only persist when you press Save; tweaks you don't save are gone on reload
+  const DEFAULTS = { ...knobs };
+  let savedKnobs = {};
+  try { savedKnobs = JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); } catch (e) {}
+  for (const id in savedKnobs) if (id in knobs) knobs[id] = savedKnobs[id];   // ignore values of controls that no longer exist
+  const isDirty = () => Object.keys(knobs).some(id => knobs[id] !== (id in savedKnobs ? savedKnobs[id] : DEFAULTS[id]));
+  function markDirty() { document.getElementById('kSave')?.classList.toggle('dirty', isDirty()); }
+  function saveKnobs() {
+    savedKnobs = { ...knobs };
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(savedKnobs)); showToast('Values <b>saved</b>'); }
+    catch (e) { showToast('Save failed: this browser blocks storage'); }
+    markDirty();
+  }
+
+  // Push knob values into CSS variables / JS settings. Returns nothing; replays when the intro is affected.
+  function applyKnobs() {
+    const r = document.documentElement.style;
+    r.setProperty('--swing-axis', knobs.swingAxis);
+    r.setProperty('--swing-angle', `${knobs.swingAngle}deg`);
+    r.setProperty('--swing-dur', `${knobs.swingDur}ms`);
+    r.setProperty('--swing-delay', `${knobs.swingDelay}ms`);
+    r.setProperty('--swing-persp', `${knobs.swingPersp}px`);
+    r.setProperty('--ease-swing', swingEase(knobs.swingCount, knobs.swingDamp));
+    r.setProperty('--bulb-swap', `${knobs.bulbSwap}ms`);
+    r.setProperty('--bulb-size', `${knobs.bulbSize}px`);
+    const k = .45 + .5 * knobs.bulbSnap;   // 0 → cubic-bezier(.45,0,.55,1) smooth, 1 → (.95,0,.05,1) snappy
+    r.setProperty('--bulb-ease', `cubic-bezier(${k.toFixed(3)}, 0, ${(1 - k).toFixed(3)}, 1)`);
+    document.body.classList.toggle('no-bulbs', knobs.bulbs === 'off');
+    r.setProperty('--header-from', knobs.headerFrom);
+    r.setProperty('--hero-y', `${knobs.heroY}px`);
+    r.setProperty('--hero-delay', `${knobs.heroDelay}ms`);
+    r.setProperty('--hero-dur', `${knobs.heroDur}ms`);
+    r.setProperty('--hero-rise', `${knobs.heroRise}px`);
+    r.setProperty('--hero-from', knobs.heroFrom);
+    r.setProperty('--breathe-dur', `${knobs.breatheDur}ms`);
+    r.setProperty('--breathe-offset', `${knobs.breatheOffset}ms`);
+    r.setProperty('--breathe-x', 1 + knobs.breatheAmt * .6 / 100);   // width moves a little less than height
+    r.setProperty('--breathe-y', 1 + knobs.breatheAmt / 100);
+    r.setProperty('--ticket-from', knobs.ticketFrom);
+    r.setProperty('--ticket-dur', `${knobs.ticketDur}ms`);
+    r.setProperty('--tip-dur', `${knobs.tipDur}ms`);
+    r.setProperty('--rays-spin', `${knobs.raysSpin}s`);
+    TICKET_STEP = knobs.ticketStep;
+    markDirty();
+  }
+  const LIVE = new Set(['bulbs', 'bulbSwap', 'bulbSize', 'bulbSnap', 'tipDur', 'fillDur', 'segFill', 'heroY', 'breatheAmt', 'breatheDur', 'breatheOffset', 'heroOutDur', 'heroOutLead', 'countPop', 'allSpeed', 'allStagger',
+                        'claimDelay', 'claimSignFrom', 'raysSpin', 'rewardDelay', 'rewardDur', 'rewardStagger', 'coinCount', 'coinBurst', 'coinSpeedVar', 'coinAngle', 'coinAim', 'coinScatter',
+                        'coinLaunch', 'coinSize', 'coinSizeVar', 'coinGrow', 'coinSpin', 'coinDist', 'coinFadeAt', 'coinFadeEnd', 'coinStagger', 'coinOrder', 'coinDelay']);   // these don't need a replay
+  let replayTimer;
+  function onKnob(id) {
+    applyKnobs();
+    // coin settings: re-fire the burst so the change can be seen right away
+    // reward timing: replay the Grand reward transition so the change can be seen
+    if (id.startsWith('reward') && claimEl.classList.contains('on')) { clearTimeout(replayTimer); replayTimer = setTimeout(() => document.querySelector('#stageLine .node[data-stage="claim"]').click(), 300); }
+    if (id.startsWith('coin') && claimEl.classList.contains('on')) { clearTimeout(replayTimer); replayTimer = setTimeout(() => burstCoins(), 200); }
+    if (LIVE.has(id)) return;
+    clearTimeout(replayTimer);
+    replayTimer = setTimeout(() => { renderMissions(SCREENS[current]); play(); }, 280);
+  }
+
+  // =====================================================================
+  //  States: each quest is 0 (as on the screen) or 1 (completed). 0 → 1 plays the Quest complete flow.
+  //  When all 7 are complete, the screen transitions to the Grand Reward claim.
+  // =====================================================================
+  const QUEST_NAMES = { daily: 'Collect Daily Reward', invite: 'Invite Friends', slots: 'Play 3 Slots', mission: 'First Daily Mission',
+                        social: 'Follow Us', purchase: 'First Purchase', balance: 'Redeemable Balance' };
+  let flowToken = 0, exitAnims = [], claimStarted = false, segQueue = Promise.resolve();
+  const busy = new Set();   // quests whose flow is playing right now (flows run side by side)
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const EASE = { inOut: 'cubic-bezier(.65, 0, .35, 1)', out: 'cubic-bezier(.22, 1, .36, 1)', in: 'cubic-bezier(.55, 0, .75, .2)',
+                 back: 'cubic-bezier(.34, 1.56, .64, 1)' };
+  const elastic = () => getComputedStyle(document.documentElement).getPropertyValue('--ease-elastic').trim();
+  const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+  const baseState = key => SCREENS[current].missions[key];
+  const activeState = key => baseState(key) === 'done' ? 'active' : baseState(key);   // what "0" means for each quest
+  const doneCount = () => ORDER.filter(k => live[k] === 'done').length;
+
+  function syncToBase() {          // called by the intro replay
+    flowToken++; busy.clear(); claimStarted = false; segQueue = Promise.resolve();
+    exitAnims.forEach(a => a.cancel()); exitAnims = [];
+    live = { ...SCREENS[current].missions };
+    claimEl.classList.remove('on');
+    renderHeader(SCREENS[current]);
+    renderMissions(SCREENS[current]);
+    renderStatesPanel();
+  }
+  function renderStatic() {        // draw the current live state at rest, no intro
+    flowToken++; busy.clear(); claimStarted = false; segQueue = Promise.resolve();
+    exitAnims.forEach(a => a.cancel()); exitAnims = [];
+    phone.classList.remove('closing');
+    phone.classList.add('play', 'static');
+    replayBtn.classList.remove('show');
+    claimEl.classList.remove('on');
+    renderHeader(SCREENS[current]);
+    renderMissions(SCREENS[current]);
+    renderStatesPanel();
+  }
+  // start a flow now; several can run at once. A Reset (new token) makes running flows stop.
+  const start = fn => { const tok = flowToken; return Promise.resolve().then(() => fn(tok)).catch(() => {}); };
+  function startComplete(key, speed) {
+    if (busy.has(key) || live[key] === 'done') return;
+    busy.add(key);
+    start(tok => flowComplete(key, tok, speed)).finally(() => { busy.delete(key); markBusy(); });
+    markBusy();
+  }
+  function markBusy() { statesBody.querySelectorAll('.q-row').forEach(r => r.classList.toggle('busy', busy.has(r.dataset.key))); }
+
+  // ---- Quest complete: bar fills → ticket flips to Completed → next Grand Reward segment fills ----
+  async function flowComplete(key, tok, speed = 1) {
+    const ok = () => tok === flowToken;
+    if (live[key] === 'done') return;
+    const t = missionsEl.querySelector(`.ticket[data-key="${key}"]`);
+    if (!t) return;
+    if (openKey === key) closeTip();
+    const progress = Array.isArray(live[key]) ? live[key] : null;
+    const S = ms => ms / speed;
+
+    // quests without a bar get one: track grows in while the title moves up to make room
+    let track = t.querySelector('.track'), fill = t.querySelector('.fill'), count = t.querySelector('.count');
+    if (!track) {
+      const title = t.querySelector('.t-title');
+      const y0 = title.getBoundingClientRect().top;
+      if (!title.classList.contains('reach')) title.className = 't-title';
+      const dy = (y0 - title.getBoundingClientRect().top) / (stageScale() || 1);
+      title.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }], { duration: S(350), easing: EASE.out });
+      track = document.createElement('div'); track.className = 'track';
+      t.querySelector('.pop').after(track);
+      track.animate([{ scale: '0 1', opacity: 0 }, { scale: '1 1', opacity: 1 }], { duration: S(350), easing: EASE.out });
+    }
+    // the fill is always full width and revealed by a clip from the left, so at 0 nothing shows
+    // (a 0px-wide fill still drew its pink border as a sliver before filling)
+    if (!fill) { fill = document.createElement('div'); fill.className = 'fill'; fill.style.setProperty('--w', `${FILL_MAX}px`);
+                 fill.style.clipPath = 'inset(0 100% 0 0 round 6px)'; track.after(fill); }
+    await wait(S(progress ? 250 : 380)); if (!ok()) return;
+
+    // bar fill (+ count ticking up)
+    const [cur, total] = progress || [0, 1];
+    const from = FILL_MAX * cur / total, dur = S(knobs.fillDur);
+    const hidePct = v => `inset(0 ${(100 - 100 * v / FILL_MAX).toFixed(3)}% 0 0 round 6px)`;
+    fill.style.clipPath = hidePct(from);
+    fill.style.setProperty('--w', `${FILL_MAX}px`);
+    const fa = fill.animate([{ clipPath: hidePct(from) }, { clipPath: hidePct(FILL_MAX) }], { duration: dur, easing: EASE.inOut });
+    fa.finished.then(() => { fill.style.clipPath = ''; }).catch(() => {});
+    if (count) {
+      const t0 = performance.now();
+      (function tick() {
+        if (!ok()) return;
+        const k = Math.min(1, (performance.now() - t0) / dur);
+        count.textContent = `${Math.round(cur + (total - cur) * easeInOut(k))}/${total}`;
+        if (k < 1) requestAnimationFrame(tick);
+      })();
+    }
+    await fa.finished.catch(() => {}); if (!ok()) return;
+    if (count) { count.textContent = `${total}/${total}`;
+      if (knobs.countPop > 1) count.animate([{ scale: knobs.countPop }, { scale: 1 }], { duration: S(280), easing: EASE.out }); }
+    await wait(S(300)); if (!ok()) return;
+
+    // flip to Completed
+    const go = t.querySelector('.go');
+    go?.animate([{ scale: 1, opacity: 1 }, { scale: 0, opacity: 0 }], { duration: 180, easing: EASE.in, fill: 'forwards' });
+    t.animate([{ scale: 1 }, { scale: 1.035 }], { duration: 170, easing: EASE.out, direction: 'alternate', iterations: 2 });
+    count?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: EASE.in, fill: 'forwards' });
+    t.classList.add('done');
+    track.animate([{ borderColor: 'transparent' }, { borderColor: '#01db80' }], { duration: 350, easing: EASE.out });
+    fill.animate([{ backgroundColor: '#f53fff' }, { backgroundColor: '#a949ae' }], { duration: 350, easing: EASE.out });
+    const m = MISSIONS[key];
+    if (m.doneCard) { t.querySelector('.card').src = `assets/${m.doneCard}`; t.style.setProperty('--card', `url(assets/${m.doneCard})`); }
+    t.insertAdjacentHTML('beforeend', `<div class="overlay"></div>
+      <div class="done-label">completed</div><img class="check" src="assets/check.svg" alt="">`);
+    t.querySelector('.overlay').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, easing: EASE.out, fill: 'backwards' });
+    t.querySelector('.done-label').animate([{ scale: .3, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 420, delay: 120, easing: EASE.back, fill: 'backwards' });
+    t.querySelector('.check').animate([{ scale: 0, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 700, delay: 140, easing: elastic(), fill: 'backwards' });
+    setTimeout(() => { go?.remove(); count?.remove(); }, 200);
+    live[key] = 'done';
+    renderStatesPanel();
+    await wait(S(650)); if (!ok()) return;
+
+    // Grand Reward: next segment fills left to right
+    const seg = headerEl.querySelector('.seg:not(.filled):not(.landing)');
+    let landed = null;
+    if (seg) {
+      seg.classList.add('landing');   // claimed now, so an overlapping quest takes the next one
+      // segments fill one after another: this one starts when the previous one has finished
+      landed = segQueue.then(() => ok() && fillSeg(seg));
+      segQueue = landed.catch(() => {});
+    }
+    await landed; if (!ok()) return;
+    await wait(S(300)); if (!ok()) return;
+    // the last flow to land its segment opens the Grand Reward claim
+    const allIn = doneCount() === ORDER.length && !headerEl.querySelector('.seg:not(.filled)');
+    if (allIn && !claimStarted) { claimStarted = true; await flowClaim(tok); }
+  }
+
+  // one Grand Reward segment: a filled copy laid over the empty one, revealed from its left end to its right end
+  function fillSeg(seg) {
+    const bar = seg.parentElement;
+    if (getComputedStyle(bar).position === 'static') bar.style.position = 'relative';
+    const fill = seg.cloneNode();
+    fill.classList.remove('landing'); fill.classList.add('filled', 'seg-ghost');
+    Object.assign(fill.style, { position: 'absolute', boxSizing: 'border-box', flex: 'none', margin: 0,
+      left: `${seg.offsetLeft}px`, top: `${seg.offsetTop}px`, width: `${seg.offsetWidth}px`, height: `${seg.offsetHeight}px` });
+    bar.appendChild(fill);
+    const land = () => { seg.classList.replace('landing', 'filled'); fill.remove(); };
+    return fill.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }], { duration: knobs.segFill, easing: EASE.inOut })
+      .finished.then(land, land);
+  }
+
+  // ---- 1 → 0: put a quest back to how the screen shows it ----
+  function revert(key) {
+    if (claimEl.classList.contains('on')) { live[key] = activeState(key); renderStatic(); return; }
+    if (live[key] !== 'done') return;
+    live[key] = activeState(key);
+    const old = missionsEl.querySelector(`.ticket[data-key="${key}"]`);
+    old.insertAdjacentHTML('afterend', renderTicket(key, live[key]));
+    const fresh = old.nextElementSibling; old.remove();
+    fresh.animate([{ scale: .92, opacity: .4 }, { scale: 1, opacity: 1 }], { duration: 380, easing: EASE.back });
+    const filled = headerEl.querySelectorAll('.seg.filled:not(.seg-ghost)');
+    const last = filled[filled.length - 1];
+    if (last) { last.classList.remove('filled'); last.animate([{ scale: '1.4 1' }, { scale: '1 1' }], { duration: 300, easing: EASE.out }); }
+    renderStatesPanel();
+  }
+
+  // ---- Grand Reward claim ----
+  const claimEl = document.getElementById('claim');
+  const CLAIM_BULBS = [[155,185],[370,107],[588,92],[813,82],[1037,80],[1268,85],[1492,97],[1690,114],[1845,185],[1903,332],
+                       [1845,478],[1640,515],[1430,500],[1220,491],[1000,488],[785,491],[572,498],[372,512],[155,478],[95,332]];
+  const C = 'assets/claim/';
+  const COIN_CX = 71 + 149, COIN_CY = 273 + 200;   // the reward's centre: coins burst from here
+  function renderClaim() {
+    const kx = 343.4 / 2000, ky = 114.47 / 667;
+    claimEl.innerHTML = `
+      <div class="abs shade"></div>
+      <div class="abs grp">
+        <div class="abs rays-wrap"><img src="${C}rays.svg" alt=""></div>
+        <div class="abs sign">
+          <div class="abs m"><img src="${C}marquee.png" alt=""></div>
+          <div class="abs bulbs">${CLAIM_BULBS.map(([x, y], i) =>
+            `<div class="bulb-glow ${i % 2 ? 'odd' : 'even'}" style="left:${(.25 + x * kx).toFixed(2)}px;top:${(1.35 + y * ky).toFixed(2)}px"></div>`).join('')}</div>
+          <div class="abs t"><img src="${C}title-welcome.svg" alt="Welcome Quest"></div>
+          <div class="abs peek"><img src="${C}character-peek.png" alt=""></div>
+        </div>
+        <div class="abs gr">
+          <h2>grand reward</h2>
+          <div class="prz">
+            <div class="p"><img class="g" src="assets/gold-coins.png" alt=""><span>2.5M</span></div>
+            <div class="p"><div class="s"><img src="assets/sc-cash.png" alt=""></div><span>1,000</span></div>
+          </div>
+        </div>
+        <button class="claim-btn">CLAIM</button>
+      </div>
+      <div class="coins"></div>`;
+    claimEl.querySelector('.claim-btn').addEventListener('click', () => { showToast('Grand Reward <b>claimed</b>'); burstCoins(); });
+  }
+  const COIN_EASE = [.25, .46, .45, .94];
+  // time (0–1) at which a cubic-bezier easing reaches a given progress (0–1), found by sampling the curve
+  function timeAt([x1, y1, x2, y2], target) {
+    const bz = (a, b, u) => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
+    let prevT = 0, prevY = 0;
+    for (let i = 1; i <= 200; i++) {
+      const u = i / 200, t = bz(x1, x2, u), y = bz(y1, y2, u);
+      if (y >= target) return prevT + (t - prevT) * ((target - prevY) / ((y - prevY) || 1));
+      prevT = t; prevY = y;
+    }
+    return 1;
+  }
+  const COIN_IMGS = ['coin-24.png', 'coin-25.png', 'coin-26.png', 'coin-32.png', 'coin-33.png'];
+  function burstCoins(delay = 0) {
+    // coins burst out of the prize in every direction (or the spread you set) and fly on off the screen.
+    // Each coin: two poses (at the prize → past the screen edge) shaped by one curve.
+    const box = claimEl.querySelector('.coins');
+    box.innerHTML = '';
+    const K = knobs, n = K.coinCount, W = 450, H = 974, pad = 50;
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    // launch order: shuffled, or one after another around the circle
+    const order = [...Array(n).keys()];
+    if (K.coinOrder === 'random') for (let j = n - 1; j > 0; j--) { const m = Math.floor(Math.random() * (j + 1)); [order[j], order[m]] = [order[m], order[j]]; }
+    for (let i = 0; i < n; i++) {
+      // even slots across the spread, nudged by the randomness setting
+      const slot = K.coinAngle / n;
+      const ang = (K.coinAim - K.coinAngle / 2 + slot * (i + .5) + rnd(-.5, .5) * slot * K.coinScatter / 100 * 2) * Math.PI / 180;
+      const dx = Math.sin(ang), dy = -Math.cos(ang);
+      const r0 = rnd(0, K.coinLaunch);
+      const sx = COIN_CX + dx * r0, sy = COIN_CY + dy * r0;
+      const tx = dx > 1e-6 ? (W + pad - sx) / dx : dx < -1e-6 ? (-pad - sx) / dx : Infinity;
+      const ty = dy > 1e-6 ? (H + pad - sy) / dy : dy < -1e-6 ? (-pad - sy) / dy : Infinity;
+      const dist = Math.min(tx, ty) * K.coinDist / 100;   // 100% = just past the screen edge
+      const size = K.coinSize * (1 + rnd(-1, 1) * K.coinSizeVar / 100);
+      const el = document.createElement('div');
+      el.className = 'coin';
+      Object.assign(el.style, { left: `${(COIN_CX - size / 2).toFixed(1)}px`, top: `${(COIN_CY - size / 2).toFixed(1)}px`, width: `${size.toFixed(1)}px`, height: `${size.toFixed(1)}px` });
+      el.innerHTML = `<img src="${C}${COIN_IMGS[i % COIN_IMGS.length]}" alt="" style="rotate:${Math.round(rnd(0, 360))}deg">`;
+      box.appendChild(el);
+      const start = delay + order[i] * K.coinStagger;
+      const dur = K.coinBurst * (1 + rnd(-1, 1) * K.coinSpeedVar / 100 / 2);
+      const spin = (Math.random() < .5 ? -1 : 1) * K.coinSpin * rnd(.6, 1);
+      el.animate([{ translate: `${(sx - COIN_CX).toFixed(1)}px ${(sy - COIN_CY).toFixed(1)}px`, scale: .3, rotate: '0deg' },
+                  { translate: `${(sx + dx * dist - COIN_CX).toFixed(1)}px ${(sy + dy * dist - COIN_CY).toFixed(1)}px`, scale: K.coinGrow, rotate: `${spin.toFixed(0)}deg` }],
+                 { duration: dur, delay: start, easing: `cubic-bezier(${COIN_EASE})`, fill: 'both' });
+      const fly = el.getAnimations()[0];
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay: start, easing: 'linear', fill: 'backwards' });
+      // fade out by distance: starts and ends at set points of the way to the screen edge
+      // (edge = where the coin would start to leave the screen), so it is gone while still fully on screen
+      const exA = dx > 1e-6 ? (W - size / 2 - sx) / dx : dx < -1e-6 ? (size / 2 - sx) / dx : Infinity;
+      const exB = dy > 1e-6 ? (H - size / 2 - sy) / dy : dy < -1e-6 ? (size / 2 - sy) / dy : Infinity;
+      const edgeFrac = Math.max(0, Math.min(1, Math.min(exA, exB) / dist));
+      const fEnd = Math.max(K.coinFadeAt + 1, K.coinFadeEnd) / 100, fStart = Math.min(K.coinFadeAt / 100, fEnd - .01);
+      const tA = timeAt(COIN_EASE, fStart * edgeFrac), tB = timeAt(COIN_EASE, fEnd * edgeFrac);
+      el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: Math.max(16, dur * (tB - tA)), delay: start + dur * tA, easing: 'linear', fill: 'forwards' });
+      fly.finished.then(() => el.remove()).catch(() => {});
+    }
+  }
+  async function flowClaim(tok) {
+    const ok = () => tok === flowToken;
+    await wait(knobs.claimDelay); if (!ok()) return;
+    closeTip(true);
+    const tickets = [...missionsEl.children].reverse();
+    // character first: she sinks back down behind the tickets (the reveal in reverse: two poses, anticipation curve).
+    // Her box is cut at the first ticket's top edge, so the tickets may only leave once she is fully below it:
+    // the top ticket (last to go) starts after she is gone, whatever the overlap setting.
+    const heroIn = document.querySelector('#hero .hero-in');
+    exitAnims.push(heroIn.animate([{ translate: '0 0', scale: 1 }, { translate: `0 ${knobs.heroRise}px`, scale: knobs.heroFrom }],
+      { duration: knobs.heroOutDur, easing: 'cubic-bezier(.5, -0.35, .75, .3)', fill: 'forwards' }));
+    const ticketsAt = Math.max(knobs.heroOutLead, knobs.heroOutDur - (tickets.length - 1) * 35);
+    await wait(ticketsAt); if (!ok()) return;
+    // quest screen out: tickets bottom-up, then the sign, timer and close
+    tickets.forEach((t, i) => exitAnims.push(t.animate([{ scale: 1, opacity: 1 }, { scale: .85, opacity: 0 }],
+      { duration: 260, delay: i * 35, easing: EASE.in, fill: 'forwards' })));
+    const late = tickets.length * 35;
+    [document.getElementById('timer'), document.getElementById('closeBtn')].forEach(el =>
+      exitAnims.push(el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, delay: late, easing: EASE.in, fill: 'forwards' })));
+    exitAnims.push(document.getElementById('hero').animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, delay: late, fill: 'forwards' }));   // stays hidden
+    exitAnims.push(headerEl.animate([{ scale: 1, opacity: 1 }, { scale: .8, opacity: 0 }], { duration: 300, delay: late, easing: EASE.in, fill: 'forwards' }));
+    await wait(late + 260); if (!ok()) return;
+
+    // claim in
+    renderClaim();
+    claimEl.classList.add('on');
+    const q = s => claimEl.querySelector(s);
+    q('.shade').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: EASE.out, fill: 'backwards' });
+    q('.rays-wrap').animate([{ scale: 0 }, { scale: 1 }], { duration: 900, delay: 380, easing: elastic(), fill: 'backwards' });
+    q('.rays-wrap').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 380, easing: EASE.out, fill: 'backwards' });
+    q('.sign').animate([{ scale: knobs.claimSignFrom, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 850, easing: elastic(), fill: 'backwards' });
+    // "Grand reward" title lands just before the rewards (never later than it used to)
+    q('.gr h2').animate([{ scale: .5, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 450, delay: Math.min(380, Math.max(0, knobs.rewardDelay - 100)), easing: EASE.back, fill: 'backwards' });
+    claimEl.querySelectorAll('.prz .p').forEach((p, i) =>
+      p.animate([{ scale: 0, opacity: 0 }, { scale: 1, opacity: 1 }],
+                { duration: knobs.rewardDur, delay: knobs.rewardDelay + i * knobs.rewardStagger, easing: EASE.back, fill: 'backwards' }));
+    q('.claim-btn').animate([{ scale: 0, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 750, delay: 700, easing: elastic(), fill: 'backwards' });
+    burstCoins(knobs.coinDelay);   // default: same beat as the prize reveal
+    renderStatesPanel();
+  }
+
+  // ---- States panel ----
+  const statesPanel = document.getElementById('statesPanel'), statesBody = document.getElementById('statesBody');
+  function buildStatesPanel() {
+    statesBody.innerHTML = `
+      <div class="timeline" id="stageLine">
+        <button class="node" data-stage="quests"><i>1</i><span>Quests</span></button>
+        <button class="node" data-stage="claim"><i>2</i><span>Grand reward</span></button>
+      </div>
+      <div class="q-list">${ORDER.map(k => `
+        <div class="q-row" data-key="${k}"><span class="q-name">${QUEST_NAMES[k]}</span>
+          <div class="seg-ctl"><button data-v="0">0</button><button data-v="1">1</button></div></div>`).join('')}</div>
+      <div class="q-meta"><span><b id="qDone">0</b> / ${ORDER.length} complete</span><span id="qStage"></span></div>
+      <div class="row" style="margin-top:12px"><label for="qStagger">Overlap stagger</label><output id="qStaggerOut"></output>
+        <input id="qStagger" type="range" min="${STAGGER.min}" max="${STAGGER.max}" step="${STAGGER.step}"></div>
+      <div class="states-hint" style="margin:-4px 0 0">Delay between quests when you press Complete all. 0 = all at once.</div>
+      <div class="actions"><button class="primary" id="qAll">Complete all</button><button id="qReset">Reset</button></div>
+      <div class="states-hint" style="margin:8px 0 0">0 = as designed · 1 = completed. Switching to 1 plays the Quest complete flow.</div>`;
+    statesBody.querySelectorAll('.q-row').forEach(row => row.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+      const key = row.dataset.key;
+      if (busy.has(key)) return;   // let its flow finish first
+      if (b.dataset.v === '1') startComplete(key); else revert(key);
+    })));
+    const qs = document.getElementById('qStagger');
+    qs.addEventListener('input', () => { knobs.allStagger = +qs.value; syncStagger(); applyKnobs(); });
+    document.getElementById('qAll').addEventListener('click', () => {
+      // staggered: each remaining quest starts a beat after the previous one, and they overlap
+      const tok = flowToken;
+      ORDER.filter(k => live[k] !== 'done' && !busy.has(k)).forEach((k, i) =>
+        setTimeout(() => tok === flowToken && startComplete(k, knobs.allSpeed), i * knobs.allStagger));
+    });
+    document.getElementById('qReset').addEventListener('click', () => { live = { ...SCREENS[current].missions }; renderStatic(); });
+    statesBody.querySelectorAll('#stageLine .node').forEach(n => n.addEventListener('click', () => {
+      if (n.dataset.stage === 'quests') { live = { ...SCREENS[current].missions }; renderStatic(); return; }
+      // jump: everything complete at rest, then play the transition
+      ORDER.forEach(k => live[k] = 'done');
+      renderStatic();
+      claimStarted = true;
+      start(tok => flowClaim(tok));
+    }));
+  }
+  function syncStagger() {
+    const qs = document.getElementById('qStagger');
+    if (!qs) return;
+    qs.value = knobs.allStagger;
+    document.getElementById('qStaggerOut').textContent = `${knobs.allStagger}ms`;
+  }
+  function renderStatesPanel() {
+    if (!live) return;
+    statesBody.querySelectorAll('.q-row').forEach(row => {
+      const v = live[row.dataset.key] === 'done' ? '1' : '0';
+      row.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+    });
+    const n = doneCount(), onClaim = claimEl.classList.contains('on');
+    document.getElementById('qDone').textContent = n;
+    document.getElementById('qStage').textContent = onClaim ? 'Grand reward' : n === ORDER.length ? 'All done' : '';
+    statesBody.querySelectorAll('#stageLine .node').forEach(nd =>
+      nd.setAttribute('aria-current', (nd.dataset.stage === 'claim') === onClaim));
+  }
+  buildStatesPanel();
+  syncStagger();
+  const statesToggle = document.getElementById('statesToggle');
+  function setStatesOpen(open) {
+    statesPanel.classList.toggle('collapsed', !open);
+    document.body.classList.toggle('states-open', open);
+    statesToggle.textContent = open ? 'Hide' : 'Show';
+    statesToggle.setAttribute('aria-expanded', open);
+    try { localStorage.setItem(STORE_KEY + '-states-open', open ? '1' : '0'); } catch (e) {}
+    fit();
+  }
+  statesToggle.addEventListener('click', () => setStatesOpen(statesPanel.classList.contains('collapsed')));
+  const stageScale = () => parseFloat((document.getElementById('stage').style.transform.match(/scale\(([\d.]+)\)/) || [])[1]) || 1;
+
+  const panel = document.getElementById('panel'), panelBody = document.getElementById('panelBody');
+  const fmt = (c, v) => `${+(+v).toFixed(c.step < 1 ? 2 : 0)}${c.unit}`;
+  let openTabs = new Set(['Grand Reward swing']);
+  try { const t = JSON.parse(localStorage.getItem(STORE_KEY + '-tabs')); if (Array.isArray(t)) openTabs = new Set(t); } catch (e) {}
+  function buildPanel() {
+    panelBody.innerHTML = '';
+    let section = panelBody;
+    CONTROLS.forEach(c => {
+      if (c.group) {
+        // each element's controls live in an expandable tab; which tabs are open is remembered
+        const det = document.createElement('details');
+        det.className = 'tab';
+        det.dataset.group = c.group;
+        det.open = openTabs.has(c.group);
+        det.innerHTML = `<summary>${c.group}</summary>`;
+        det.addEventListener('toggle', () => {
+          det.open ? openTabs.add(c.group) : openTabs.delete(c.group);
+          try { localStorage.setItem(STORE_KEY + '-tabs', JSON.stringify([...openTabs])); } catch (e) {}
+        });
+        const box = document.createElement('div');
+        box.className = 'tab-body';
+        det.appendChild(box);
+        panelBody.appendChild(det);
+        section = box;
+        return;
+      }
+      const row = document.createElement('div');
+      row.className = 'row';
+      if (c.type === 'choice') {
+        row.innerHTML = `<label>${c.label}</label><span></span><div class="seg-ctl">${c.options.map(([v, l]) =>
+          `<button data-v="${v}" aria-pressed="${knobs[c.id] === v}">${l}</button>`).join('')}</div>`;
+        row.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+          knobs[c.id] = b.dataset.v;
+          row.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+          onKnob(c.id);
+        }));
+      } else {
+        row.innerHTML = `<label for="k-${c.id}">${c.label}</label><output>${fmt(c, knobs[c.id])}</output>
+          <input id="k-${c.id}" type="range" min="${c.min}" max="${c.max}" step="${c.step}" value="${knobs[c.id]}">`;
+        const input = row.querySelector('input'), out = row.querySelector('output');
+        input.addEventListener('input', () => { knobs[c.id] = +input.value; out.textContent = fmt(c, input.value); onKnob(c.id); });
+      }
+      section.appendChild(row);
+    });
+    panelBody.insertAdjacentHTML('beforeend', `<div class="actions">
+      <button class="primary" id="kReplay">Replay</button><button id="kSave" title="Keep these values after reload">Save</button><button id="kCopy" title="Copy all values">Copy</button><button id="kReset" title="Back to the default values (press Save to keep)">Reset</button></div>`);
+    document.getElementById('kReplay').addEventListener('click', play);
+    document.getElementById('kSave').addEventListener('click', saveKnobs);
+    markDirty();
+    document.getElementById('kReset').addEventListener('click', () => {
+      CONTROLS.forEach(c => { if (c.id) knobs[c.id] = c.def; });
+      knobs.allStagger = STAGGER.def; syncStagger();
+      buildPanel(); onKnob('reset');
+    });
+    document.getElementById('kCopy').addEventListener('click', async () => {
+      const txt = JSON.stringify(knobs, null, 2);
+      try { await navigator.clipboard.writeText(txt); showToast('Values <b>copied</b>'); }
+      catch (e) { showToast('Copy failed — values are in the console'); console.log(txt); }
+    });
+  }
+  buildPanel();
+  applyKnobs();
+  const panelToggle = document.getElementById('panelToggle');
+  function setPanelOpen(open) {
+    panel.classList.toggle('collapsed', !open);
+    document.body.classList.toggle('panel-open', open);
+    panelToggle.textContent = open ? 'Hide' : 'Show';
+    panelToggle.setAttribute('aria-expanded', open);
+    try { localStorage.setItem(STORE_KEY + '-open', open ? '1' : '0'); } catch (e) {}
+    fit();
+  }
+  panelToggle.addEventListener('click', () => setPanelOpen(panel.classList.contains('collapsed')));
+
+  // ----- Fit the 450×974 phone to the window -----
+  const stage = document.getElementById('stage');
+  function fit() {
+    const wide = innerWidth >= 600;
+    const side = (document.body.classList.contains('panel-open') && wide ? 300 : 0) + (document.body.classList.contains('states-open') && wide ? 280 : 0);
+    const k = Math.min(1, (innerHeight - 32) / 974, (innerWidth - 32 - side) / 450);
+    stage.style.transform = `scale(${k})`;
+    stage.style.margin = `${(974 * k - 974) / 2}px ${(450 * k - 450) / 2}px`;
+  }
+  addEventListener('resize', fit);
+  let panelWasOpen = true;
+  try { panelWasOpen = localStorage.getItem(STORE_KEY + '-open') !== '0'; } catch (e) {}
+  setPanelOpen(panelWasOpen);
+  let statesWasOpen = true;
+  try { statesWasOpen = localStorage.getItem(STORE_KEY + '-states-open') !== '0'; } catch (e) {}
+  setStatesOpen(statesWasOpen);
+
+  // first screen: from the URL hash, else the first one; wait for images so the intro isn't spent on blank boxes
+  const startIdx = Math.max(0, SCREENS.findIndex(sc => '#' + sc.id === location.hash));
+  current = startIdx;
+  live = { ...SCREENS[startIdx].missions };
+  renderHeader(SCREENS[startIdx]); renderMissions(SCREENS[startIdx]);
+  [...screensNav.querySelectorAll('button')].forEach((b, j) => b.setAttribute('aria-pressed', j === startIdx));
+  Promise.all([...document.images].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })))
+    .then(play);
+</script>
+</body>
+</html>

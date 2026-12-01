@@ -1,0 +1,16 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="412.682" height="65.3061" viewBox="0 0 412.682 65.3061" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Completed overlay" filter="url(#filter0_d_0_112)">
+<path d="M397.663 0C405.958 0.000251179 412.682 6.72478 412.682 15.0195V46.6875C412.682 54.9821 405.958 61.7058 397.663 61.7061H331.866C330.995 59.7448 329.031 58.377 326.747 58.377C324.463 58.377 322.499 59.7448 321.628 61.7061H15.0195C6.7247 61.7061 0.000127609 54.9823 0 46.6875V15.0195C0 6.72462 6.72462 0 15.0195 0H321.628C322.499 1.9615 324.463 3.33008 326.747 3.33008C329.032 3.33003 330.995 1.96151 331.866 0H397.663Z" fill="#10001C" fill-opacity="0.85" shape-rendering="crispEdges"/>
+</g>
+<defs>
+<filter id="filter0_d_0_112" x="0" y="0" width="412.682" height="65.3061" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dy="3.6"/>
+<feComposite in2="hardAlpha" operator="out"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0.0627451 0 0 0 0 0 0 0 0 0 0.109804 0 0 0 0.7 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_112"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_112" result="shape"/>
+</filter>
+</defs>
+</svg>
